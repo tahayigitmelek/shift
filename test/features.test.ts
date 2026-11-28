@@ -533,3 +533,26 @@ describe("heartbeats at turn boundaries", () => {
     expect(JSON.parse(hooksConfig("antigravity", "/x")).shift.PreInvocation[0].command).toContain("hook heartbeat");
   });
 });
+
+describe("upgrade from untagged presence", () => {
+  it("one session is not shown twice after upgrading; the old record is retired on the next heartbeat", async () => {
+    const { renderDashboard } = await import("../src/dashboard.js");
+    fs.writeFileSync(path.join(root, ".shift/presence.json"), JSON.stringify({ claude: { last_seen: new Date().toISOString() } }));
+    store.setPresence("claude#7821", { last_seen: new Date().toISOString() });
+    expect(Object.keys(store.sessions())).toEqual(["claude#7821"]);
+    const html = renderDashboard(store);
+    expect(html).not.toContain("claude #1");
+    expect(html).not.toContain("claude #2");
+    store.touch("claude#7821", 0);
+    expect(Object.keys(store.presence())).toEqual(["claude#7821"]);
+  });
+});
+
+describe("labels with untagged records", () => {
+  it("an old untagged lock does not turn one session into #1 and #2", async () => {
+    const { actorLabels } = await import("../src/identity.js");
+    const l = actorLabels(["claude", "claude#7821"]);
+    expect([l.get("claude"), l.get("claude#7821")]).toEqual(["claude", "claude"]);
+    expect(actorLabels(["claude#1", "claude#2", "claude"]).get("claude#2")).toBe("claude #2");
+  });
+});

@@ -407,7 +407,7 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
   const tasks = listTasks(store);
   const locks = store.locks();
   const active = store.activeAgents();
-  const presence = store.presence();
+  const presence = store.sessions();
   const stats = agentStats(store);
   const events = store.events(40).reverse();
   const summary = store.summary();

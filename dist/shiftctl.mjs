@@ -14672,8 +14672,9 @@ function actorLabels(actors) {
   for (const a of new Set(actors)) byAgent.set(agentOf(a), [...byAgent.get(agentOf(a)) ?? [], a]);
   const out = /* @__PURE__ */ new Map();
   for (const [agent, list2] of byAgent) {
-    list2.sort((x, y) => Number(instanceOf(x) ?? 0) - Number(instanceOf(y) ?? 0));
-    list2.forEach((a, i) => out.set(a, list2.length > 1 ? `${agent} #${i + 1}` : agent));
+    const tagged = list2.filter((a) => instanceOf(a)).sort((x, y) => Number(instanceOf(x)) - Number(instanceOf(y)));
+    for (const a of list2) if (!instanceOf(a)) out.set(a, agent);
+    tagged.forEach((a, i) => out.set(a, tagged.length > 1 ? `${agent} #${i + 1}` : agent));
   }
   return out;
 }
@@ -15545,7 +15546,7 @@ function renderDashboard(store, opts = {}) {
   const tasks = listTasks(store);
   const locks = store.locks();
   const active = store.activeAgents();
-  const presence = store.presence();
+  const presence = store.sessions();
   const stats = agentStats(store);
   const events = store.events(40).reverse();
   const summary = store.summary();
@@ -16070,6 +16071,7 @@ var Store = class _Store {
     withMutex(this.dir, () => {
       const all = this.presence();
       all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
+      if (instanceOf(agent)) delete all[agentOf(agent)];
       writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
     });
     refreshDashboardIfOpen(this);
@@ -16090,10 +16092,19 @@ var Store = class _Store {
       writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
     });
   }
+  /**
+   * Presence as sessions to display: an untagged record ("claude", from older versions or a host
+   * without session detection) is hidden when a session-tagged one ("claude#7821") exists.
+   */
+  sessions() {
+    const all = this.presence();
+    const tagged = new Set(Object.keys(all).filter((k) => instanceOf(k)).map(agentOf));
+    return Object.fromEntries(Object.entries(all).filter(([k]) => instanceOf(k) || !tagged.has(k)));
+  }
   /** Agents seen within `presence_active_minutes`, most recent first. */
   activeAgents() {
     const cutoff = this.clock().getTime() - this.config().presence_active_minutes * 6e4;
-    return Object.entries(this.presence()).filter(([, p]) => Date.parse(p.last_seen) >= cutoff).map(([agent, p]) => ({ agent, last_seen: p.last_seen })).sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+    return Object.entries(this.sessions()).filter(([, p]) => Date.parse(p.last_seen) >= cutoff).map(([agent, p]) => ({ agent, last_seen: p.last_seen })).sort((a, b) => b.last_seen.localeCompare(a.last_seen));
   }
   // ---------- locks ----------
   normPath(p) {
@@ -16185,7 +16196,7 @@ function statusText(store, agent) {
   const others = locks.filter((l) => !Store.mine(l, agent));
   const mine = locks.filter((l) => Store.mine(l, agent));
   const disputedMine = store.listHandovers({ status: ["disputed", "partial"] }).filter((h) => sameActor(h.from, h.from_instance, agent));
-  const labels = actorLabels([agent, ...Object.keys(store.presence()), ...locks.map((l) => l.agent)]);
+  const labels = actorLabels([agent, ...Object.keys(store.sessions()), ...locks.map((l) => l.agent)]);
   const label = (a) => labels.get(a) ?? agentOf(a);
   const decisions = store.listNotes({ kind: ["decision"], limit: 5 });
   const events = store.events(8);
@@ -45972,7 +45983,7 @@ function instructionFiles(root, files) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.4.0" : "dev";
+var VERSION = true ? "0.4.1" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">

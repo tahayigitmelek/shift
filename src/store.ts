@@ -435,6 +435,9 @@ export class Store {
     withMutex(this.dir, () => {
       const all = this.presence();
       all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
+      // a session-tagged heartbeat retires the untagged record older versions wrote for this agent;
+      // otherwise one session would show up as "claude #1" and "claude #2"
+      if (instanceOf(agent)) delete all[agentOf(agent)];
       writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
     });
     // a heartbeat changes who is active: keep the shared dashboard in step (throttled with the write)
@@ -459,10 +462,20 @@ export class Store {
     });
   }
 
+  /**
+   * Presence as sessions to display: an untagged record ("claude", from older versions or a host
+   * without session detection) is hidden when a session-tagged one ("claude#7821") exists.
+   */
+  sessions(): Record<string, Presence> {
+    const all = this.presence();
+    const tagged = new Set(Object.keys(all).filter((k) => instanceOf(k)).map(agentOf));
+    return Object.fromEntries(Object.entries(all).filter(([k]) => instanceOf(k) || !tagged.has(k)));
+  }
+
   /** Agents seen within `presence_active_minutes`, most recent first. */
   activeAgents(): Array<{ agent: string; last_seen: string }> {
     const cutoff = this.clock().getTime() - this.config().presence_active_minutes * 60_000;
-    return Object.entries(this.presence())
+    return Object.entries(this.sessions())
       .filter(([, p]) => Date.parse(p.last_seen) >= cutoff)
       .map(([agent, p]) => ({ agent, last_seen: p.last_seen }))
       .sort((a, b) => b.last_seen.localeCompare(a.last_seen));

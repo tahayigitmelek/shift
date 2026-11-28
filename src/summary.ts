@@ -15,7 +15,7 @@ export function statusText(store: Store, agent: string): string {
   const disputedMine = store
     .listHandovers({ status: ["disputed", "partial"] })
     .filter((h) => sameActor(h.from, h.from_instance, agent));
-  const labels = actorLabels([agent, ...Object.keys(store.presence()), ...locks.map((l) => l.agent)]);
+  const labels = actorLabels([agent, ...Object.keys(store.sessions()), ...locks.map((l) => l.agent)]);
   const label = (a: string) => labels.get(a) ?? agentOf(a);
   const decisions = store.listNotes({ kind: ["decision"], limit: 5 });
   const events = store.events(8);

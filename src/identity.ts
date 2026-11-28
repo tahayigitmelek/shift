@@ -104,8 +104,11 @@ export function actorLabels(actors: string[]): Map<string, string> {
   for (const a of new Set(actors)) byAgent.set(agentOf(a), [...(byAgent.get(agentOf(a)) ?? []), a]);
   const out = new Map<string, string>();
   for (const [agent, list] of byAgent) {
-    list.sort((x, y) => Number(instanceOf(x) ?? 0) - Number(instanceOf(y) ?? 0));
-    list.forEach((a, i) => out.set(a, list.length > 1 ? `${agent} #${i + 1}` : agent));
+    // untagged records (older versions, no session detection) are not a separate session: they keep
+    // the plain name and do not count towards the numbering
+    const tagged = list.filter((a) => instanceOf(a)).sort((x, y) => Number(instanceOf(x)) - Number(instanceOf(y)));
+    for (const a of list) if (!instanceOf(a)) out.set(a, agent);
+    tagged.forEach((a, i) => out.set(a, tagged.length > 1 ? `${agent} #${i + 1}` : agent));
   }
   return out;
 }
