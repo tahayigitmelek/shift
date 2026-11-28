@@ -1,20 +1,48 @@
-# shift
+<p align="center">
+  <img src="assets/banner.svg" alt="shift" width="100%">
+</p>
 
-**Shift changes for AI coding agents.** shift lets several AI agents (Claude Code, Codex, Gemini
-CLI, Cursor, other Claude sessions, ...) work in the same project, one after another or at the same
-time, and stay aware of each other's work.
+<p align="center">
+  <b>Shift changes for AI coding agents.</b><br>
+  Handovers, verified claims, a work plan and file locks for Claude Code, Codex, Gemini CLI and
+  Cursor working in the same project.
+</p>
+
+<p align="center">
+  <img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
+  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#the-work-plan">Work plan</a> ·
+  <a href="#works-with">Works with</a> ·
+  <a href="#dashboard-everywhere">Dashboard</a> ·
+  <a href="#mcp-tool-reference">Tools</a>
+</p>
+
+<p align="center">
+  <img src="assets/dashboard.png" alt="The shift dashboard: handovers with claim verdicts, the task board, agents, locks and activity" width="100%">
+</p>
 
 An agent ends its shift with a **handover**: what it did, as separate claims with evidence. The next
 agent **verifies** those claims before trusting them; claims that carry a command are checked by
-running it. Along the way, agents leave **notes** (decisions, warnings, questions), files are
-**locked** while an agent edits them so parallel agents do not collide, work is split into
-**tasks** on a shared board, and old history is **compacted** into a rolling project summary so the
-context stays small. shift also keeps a **track record** per agent, so you know whose claims need a
-closer look. Parallel agents can each get their own **git worktree**, you can follow everything on a
-local **dashboard**, and shift can send you a **desktop notification** when something needs you.
+running it. Work is split into **tasks** on a shared board, files are **locked** while an agent
+edits them, and agents leave **notes** (decisions, warnings, questions) for each other and for you.
+Old history is **compacted** into a rolling project summary, and every agent builds a **track
+record** of how often its claims hold up.
 
-Everything is stored as plain files in `.shift/` inside your project. There is no daemon, no
-database and no account. Every agent talks to it through one MCP server.
+Everything is plain files in `.shift/` inside your project. No daemon, no database, no account.
+Every agent talks to it through one MCP server.
+
+```
+■ /shift:init        set up a project          ■ /shift:handover   hand work over with claims
+■ /shift:plan        split work into tasks     ■ /shift:review     verify a pending handover
+■ /shift:status      what is waiting for you   ■ /shift:ui         open the dashboard
+```
 
 ---
 
@@ -22,41 +50,19 @@ database and no account. Every agent talks to it through one MCP server.
 
 - [Why](#why)
 - [How it works](#how-it-works)
+- [The work plan](#the-work-plan)
+- [Works with](#works-with)
 - [Install](#install)
-  - [Claude Code](#claude-code-plugin)
-  - [Codex](#codex)
-  - [Gemini CLI](#gemini-cli)
-  - [Cursor](#cursor)
-  - [Any other MCP client](#any-other-mcp-client)
 - [Quick start](#quick-start)
+- [Dashboard everywhere](#dashboard-everywhere)
 - [Workflows](#workflows)
-  - [Sequential: one agent hands over to the next](#sequential-one-agent-hands-over-to-the-next)
-  - [Parallel: two agents at the same time](#parallel-two-agents-at-the-same-time)
-  - [Parallel in separate worktrees](#parallel-in-separate-worktrees)
-  - [Splitting work into tasks](#splitting-work-into-tasks)
-  - [Asking another agent a question](#asking-another-agent-a-question)
 - [Concepts](#concepts)
-  - [Handovers and claims](#handovers-and-claims)
-  - [Reviews and verdicts](#reviews-and-verdicts)
-  - [Notes and messages](#notes-and-messages)
-  - [Executable evidence](#executable-evidence)
-  - [Locks](#locks)
-  - [Compaction](#compaction)
-  - [Tasks](#tasks)
-  - [Presence](#presence)
-  - [Track record](#track-record)
-  - [Handover reminder](#handover-reminder)
-  - [Worktrees](#worktrees)
-  - [Dashboard](#dashboard)
-  - [Notifications](#notifications)
-  - [Talking to agents yourself](#talking-to-agents-yourself)
-  - [Agent identity](#agent-identity)
 - [MCP tool reference](#mcp-tool-reference)
 - [Claude Code plugin](#claude-code-plugin-details)
 - [CLI reference](#cli-reference)
 - [Configuration](#configuration)
 - [The `.shift/` directory](#the-shift-directory)
-- [Should I commit `.shift/`?](#should-i-commit-shift)
+- [Design](#design)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
 - [Development](#development)
@@ -112,12 +118,55 @@ shift fixes both:
 - **Agent adapters are thin.** The Claude Code plugin adds hooks and commands on top of the same
   MCP tools. Other agents get the same tools plus an instructions block.
 
+## The work plan
+
+shift organizes multi-agent work as one loop. Every step is a tool call any agent can make, and
+every step leaves a record the next agent sees at session start.
+
+```
+  ┌────────┐    ┌────────┐    ┌────────┐    ┌──────────┐    ┌────────┐
+  │  PLAN  │ ─► │  TAKE  │ ─► │  WORK  │ ─► │ HANDOVER │ ─► │ REVIEW │
+  └────────┘    └────────┘    └────────┘    └──────────┘    └───┬────┘
+  /shift:plan   task_take     files are     claims with        │
+  tasks with    owner +       locked while  evidence, git      ├─ verified ─► task done
+  depends_on    doing         you edit      range, tasks       └─ disputed ─► task back to doing
+```
+
+1. **Plan.** `/shift:plan <feature>` splits the work into tasks with dependencies, sized so one agent
+   can finish and verify each one.
+2. **Take.** An agent picks a ready task (`shift_task_take`). Nobody else can take it; tasks whose
+   dependencies are unfinished cannot be taken.
+3. **Work.** Files are locked for the agent while it edits them. Decisions and hazards go into notes.
+4. **Handover.** The agent ends with `shift_handover_create`: one claim per finished item, with
+   evidence and, when possible, a command that proves it. Its locks are released.
+5. **Review.** The next agent runs the claim commands (`shift_verify`), checks the rest, and records a
+   verdict per claim. A disputed claim sends the task back to `doing`, and the author sees it at
+   their next session start.
+
+The plan and its progress are on the [dashboard](#dashboard-everywhere) and in `shift_status`.
+
+## Works with
+
+shift is one MCP server, so every MCP client gets the same tools. Hosts with hooks also get the
+session-start context and lock enforcement.
+
+| Agent | `shift_*` tools | Context at session start | Edit lock enforcement | Setup |
+|-------|:---:|:---:|:---:|-------|
+| **Claude Code** | ■ | ■ | ■ | plugin: `/plugin install shift@shift` |
+| **Codex** | ■ | ■ | ■ (`apply_patch`) | MCP config + `shiftctl hooks-config codex` |
+| **Gemini CLI** | ■ | ■ | ■ (`write_file`, `replace`) | MCP config + `shiftctl hooks-config gemini` |
+| **Cursor** | ■ | via rules | □ | MCP config + rules file |
+| **Any MCP client** | ■ | via instructions | □ | `node dist/shiftctl.mjs mcp` |
+
+■ supported · □ not available: the agent follows the protocol from its instructions file instead.
+
 ## Install
 
 Requirements: Node.js 18 or newer, and git (optional, but needed for automatic git data in handovers).
 
-Clone this repository somewhere permanent. The paths below use `/path/to/shift`; replace it with
-the real absolute path. The prebuilt `dist/shiftctl.mjs` is all you need at runtime; no
+The paths below use `/path/to/shift/dist/shiftctl.mjs`. If you installed the Claude Code plugin,
+use `~/.claude/plugins/marketplaces/shift/dist/shiftctl.mjs` (as an absolute path); otherwise clone
+this repository somewhere permanent. The prebuilt bundle is all you need at runtime; no
 `npm install` is required.
 
 ### Claude Code (plugin)
@@ -234,6 +283,24 @@ Check the state at any time:
 ```bash
 shiftctl status
 ```
+
+## Dashboard everywhere
+
+The dashboard is a single HTML file, `.shift/dashboard.html`, so every agent and every terminal
+can open it:
+
+| From | How |
+|------|-----|
+| Claude Code | `/shift:ui` |
+| Codex, Gemini CLI, Cursor, any MCP client | ask the agent to *"open the shift dashboard"*: it calls the `shift_dashboard` tool |
+| Terminal | `shiftctl ui --open`, or `shiftctl ui --watch 5 --open` to keep it live |
+
+It works offline, adapts to phone width, and has a filter (press `/`) and status chips for
+handovers. Click a command card to copy it.
+
+<p align="center">
+  <img src="assets/dashboard-mobile.png" alt="The dashboard at phone width" width="300">
+</p>
 
 ## Workflows
 
@@ -612,10 +679,12 @@ shiftctl ui --open             # write .shift/dashboard.html and open it
 shiftctl ui --watch 5 --open   # keep regenerating every 5 s; the page reloads itself
 ```
 
-One self-contained HTML file, light and dark: counters, project summary, handovers with each claim's
-verdict, the task board, agents with their dispute rate and last heartbeat, locks, notes and recent
-activity. All agent-written text is escaped. `--out FILE` writes somewhere else.
-`dashboard.html` is git-ignored.
+One self-contained HTML file in the [Shift design system](#design): header with live/snapshot
+status and a read-only settings panel, counters, project summary, handovers with each claim's
+verdict (filter with `/`, status chips), the task board, agents with their dispute rate and last
+heartbeat, locks, notes, recent activity and copyable command cards. It is responsive down to phone
+width and keyboard accessible. All agent-written text is escaped. `--out FILE` writes somewhere
+else. `dashboard.html` is git-ignored. Agents open it with the `shift_dashboard` tool.
 
 ### Notifications
 
@@ -901,6 +970,29 @@ Event types: `handover.create`, `handover.ack`, `handover.review`, `note.<kind>`
 
 Do not put secrets in handovers or notes. They are plain text, and committed if you commit `.shift/`.
 
+## Design
+
+Every shift surface (the dashboard, the CLI, the logo and the plugin icon) follows one pixel
+minimal design system: a developer utility with 8-bit details, not a game.
+
+| Token | Value | Use |
+|-------|-------|-----|
+| background | `#111318` | page, terminal-like canvas |
+| surface | `#20232A` | cards, tables, panels |
+| border | `#34363D` | 1px borders, dashed separators |
+| text | `#F4F4F5` | primary text |
+| secondary | `#9699A3` | labels, timestamps, hints |
+| lime | `#D6FF72` | **only** active states, highlights and primary actions |
+| error | `#FF6B6B` | **only** disputed, blocked and warnings |
+
+- Monospace everywhere; the pixel wordmark and pixel icons are drawn from bitmaps in
+  [`src/pixel.ts`](src/pixel.ts) and rendered as crisp SVG rects (no font files, works offline).
+- Sharp corners (0–2px), 1px borders, no gradients, no soft shadows, no glass.
+- Hover is a 2px hard offset; focus is a 2px lime outline; motion respects `prefers-reduced-motion`.
+- The CLI uses the same palette in truecolor and drops all color when `NO_COLOR` is set or output
+  is not a terminal, so hooks and MCP always get plain text.
+- `assets/logo.svg` and `assets/banner.svg` are generated by `npm run build` from the same bitmaps.
+
 ## Troubleshooting
 
 **The agent shows up as `unknown`.** Its MCP client does not report a name. Set `SHIFT_AGENT` in
@@ -973,6 +1065,9 @@ Source layout:
 | `src/worktree.ts` | Git worktree add / list / remove |
 | `src/dashboard.ts` | `shiftctl ui` HTML |
 | `src/notify.ts` | Desktop notifications |
+| `src/pixel.ts` | Pixel bitmaps: wordmark, logo mark, icons |
+| `src/term.ts` | Terminal styling for `shiftctl` |
+| `scripts/assets.ts` | Generates `assets/logo.svg` and `assets/banner.svg` |
 | `src/hooksconfig.ts` | Paste-ready hook configs for Gemini CLI and Codex |
 | `src/git.ts` | Git branch, HEAD, changed files |
 | `src/identity.ts` | Agent name resolution |

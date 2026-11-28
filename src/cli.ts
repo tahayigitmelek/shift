@@ -14,8 +14,9 @@ import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./work
 import { statusText } from "./summary.js";
 import { renderChecks, runChecks, verdictsFrom } from "./verify.js";
 import { reviewAndSync } from "./tasks.js";
+import { banner, c, fail, info, ok, rule, styleStatus, styleUsage, tagStatuses } from "./term.js";
 
-const USAGE = `shiftctl — multi-agent handover protocol
+const USAGE = `shift changes for AI coding agents
 
 Usage:
   shiftctl mcp                          start the MCP server (stdio)
@@ -55,13 +56,14 @@ async function main(argv: string[]): Promise<number> {
     case "init": {
       const store = openStore();
       store.init();
-      console.log(`Initialized ${store.dir}`);
+      console.log(ok(`set up ${c.bold(store.dir)}`));
       const md = flag(rest, "--agents-md");
-      if (md) console.log(appendSnippet(path.resolve(store.root, md)));
+      if (md) console.log(ok(appendSnippet(path.resolve(store.root, md))));
+      console.log(info("settings: .shift/config.yml · dashboard: shiftctl ui --open"));
       return 0;
     }
     case "status":
-      console.log(statusText(openStore(), resolveAgent(flag(rest, "--agent") ?? "human")));
+      console.log(styleStatus(statusText(openStore(), resolveAgent(flag(rest, "--agent") ?? "human"))));
       return 0;
     case "verify": {
       const id = rest.find((a) => !a.startsWith("--"));
@@ -70,10 +72,10 @@ async function main(argv: string[]): Promise<number> {
       const h = store.getHandover(id);
       const cmds = h.done.map((c, i) => (c.cmd ? `  ${i}. ${c.cmd}` : "")).filter(Boolean);
       if (!cmds.length) {
-        console.log(`${id} has no claim commands.`);
+        console.log(info(`${id} has no claim commands.`));
         return 0;
       }
-      console.log(`Commands from ${h.from}'s handover ${id} (run in ${store.root}):\n${cmds.join("\n")}`);
+      console.log(`${c.bold(`Commands from ${h.from}'s handover ${id}`)} ${c.dim(`(run in ${store.root})`)}\n${c.text(cmds.join("\n"))}`);
       if (!rest.includes("--yes")) {
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
         const answer = await rl.question("Run them? [y/N] ");
@@ -82,11 +84,16 @@ async function main(argv: string[]): Promise<number> {
       }
       const cfg = store.config();
       const results = runChecks(h, store.root, { mode: "all", allow: [], timeoutSeconds: cfg.verify_timeout_seconds });
-      console.log(renderChecks(results));
+      console.log(
+        renderChecks(results)
+          .replace(/^(\s+- )PASS/gm, (_, p) => p + c.lime("PASS"))
+          .replace(/^(\s+- )(FAIL \(exit \d+\)|TIMEOUT)/gm, (_, p, s) => p + c.err(s))
+          .replace(/^(\s+- )NOT RUN/gm, (_, p) => p + c.dim("NOT RUN")),
+      );
       if (rest.includes("--record")) {
         const agent = resolveAgent(flag(rest, "--agent") ?? "human");
         const { review: r, reopened } = reviewAndSync(store, agent, id, { verdicts: verdictsFrom(results), summary: `shiftctl verify by ${agent}` });
-        console.log(`Recorded review ${r.id}: ${r.result}${reopened.length ? `; reopened ${reopened.map((t) => t.id).join(", ")}` : ""}`);
+        console.log(ok(tagStatuses(`recorded review ${r.id} [${r.result}]${reopened.length ? `; reopened ${reopened.map((t) => t.id).join(", ")}` : ""}`)));
       }
       return results.some((r) => r.ran && r.exit !== 0) ? 2 : 0;
     }
@@ -96,17 +103,17 @@ async function main(argv: string[]): Promise<number> {
       const agent = resolveAgent(flag(rest, "--agent") ?? "human");
       if (sub === "add" && name) {
         const wt = addWorktree(store, agent, name, flag(rest, "--base"));
-        console.log(`Created ${wt.path} on branch ${wt.branch}.\nStart an agent there, for example:\n  cd ${wt.path} && SHIFT_AGENT=${name} claude`);
+        console.log(`${ok(`created ${c.bold(wt.path)} on branch ${c.lime(wt.branch!)}`)}\n${info("start an agent there, for example:")}\n  ${c.text(`cd ${wt.path} && SHIFT_AGENT=${name} claude`)}`);
         return 0;
       }
       if (sub === "remove" && name) {
-        console.log(`Removed ${removeWorktree(store, agent, name, rest.includes("--force"))} (branch shift/${name} kept).`);
+        console.log(ok(`removed ${removeWorktree(store, agent, name, rest.includes("--force"))} ${c.dim(`(branch shift/${name} kept)`)}`));
         return 0;
       }
       if (sub === "list" || sub === undefined) {
         const base = worktreeBase(store);
         for (const w of listWorktrees(store))
-          console.log(`${w.main ? "main " : w.path.startsWith(base + path.sep) ? "shift" : "other"}  ${w.branch ?? "(detached)"}  ${w.path}`);
+          console.log(`${w.main ? c.dim("main ") : w.path.startsWith(base + path.sep) ? c.lime("shift") : c.dim("other")}  ${c.text((w.branch ?? "(detached)").padEnd(24))}  ${c.dim(w.path)}`);
         return 0;
       }
       throw new Error("usage: shiftctl worktree add NAME [--base REF] | list | remove NAME [--force]");
@@ -118,15 +125,15 @@ async function main(argv: string[]): Promise<number> {
       const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
       const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || undefined });
       const out = render();
-      console.log(`Wrote ${out}`);
+      console.log(ok(`dashboard ${c.bold(out)}`));
       if (rest.includes("--open")) openFile(out);
       if (!watch) return 0;
-      console.log(`Regenerating every ${watch}s; Ctrl+C to stop.`);
+      console.log(`${c.lime("■")} ${c.lime(`live · every ${watch}s`)} ${c.dim("· Ctrl+C to stop")}`);
       setInterval(() => {
         try {
           render();
         } catch (err) {
-          console.error((err as Error).message);
+          console.error(fail((err as Error).message));
         }
       }, watch * 1000);
       return -1;
@@ -138,12 +145,12 @@ async function main(argv: string[]): Promise<number> {
       const kind = (flag(rest, "--kind") ?? "note") as "note";
       if (!["note", "decision", "question", "answer", "warning"].includes(kind)) throw new Error(`shift: unknown kind "${kind}"`);
       const n = openStore().addNote(resolveAgent(flag(rest, "--agent") ?? "human"), { text, kind, to: flag(rest, "--to"), ref: flag(rest, "--ref") });
-      console.log(`Saved ${n.id}.`);
+      console.log(ok(`saved ${n.id}`));
       return 0;
     }
     case "inbox": {
       const notes = openStore().readInbox(resolveAgent(flag(rest, "--agent") ?? "human"));
-      console.log(notes.length ? notes.map((n) => `${n.id}\n${renderNote(n)}`).join("\n\n") : "Inbox empty.");
+      console.log(notes.length ? notes.map((n) => `${c.lime("■")} ${c.dim(n.id)}\n${renderNote(n)}`).join(`\n${rule()}\n`) : info("inbox empty"));
       return 0;
     }
     case "hooks-config": {
@@ -184,10 +191,10 @@ async function main(argv: string[]): Promise<number> {
     case "help":
     case "--help":
     case "-h":
-      console.log(USAGE);
+      console.log(`\n${banner()}\n\n${styleUsage(USAGE)}\n`);
       return 0;
     default:
-      console.error(`Unknown command "${cmd}".\n\n${USAGE}`);
+      console.error(`${fail(`unknown command "${cmd}"`)}\n\n${styleUsage(USAGE)}`);
       return 1;
   }
 }
@@ -197,7 +204,7 @@ main(process.argv.slice(2)).then(
     if (code >= 0) process.exit(code);
   },
   (err) => {
-    console.error(err instanceof Error ? err.message : err);
+    console.error(fail(String(err instanceof Error ? err.message : err)));
     process.exit(1);
   },
 );

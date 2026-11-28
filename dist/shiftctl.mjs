@@ -715,9 +715,9 @@ var require_Alias = __commonJS({
       } else if (identity.isCollection(node2)) {
         let count = 0;
         for (const item of node2.items) {
-          const c = getAliasCount(doc, item, anchors2);
-          if (c > count)
-            count = c;
+          const c2 = getAliasCount(doc, item, anchors2);
+          if (c2 > count)
+            count = c2;
         }
         return count;
       } else if (identity.isPair(node2)) {
@@ -4831,8 +4831,8 @@ var require_resolve_flow_scalar = __commonJS({
     };
     function parseCharCode(source, offset, length, onError) {
       const cc = source.substr(offset, length);
-      const ok = cc.length === length && /^[0-9a-fA-F]+$/.test(cc);
-      const code = ok ? parseInt(cc, 16) : NaN;
+      const ok2 = cc.length === length && /^[0-9a-fA-F]+$/.test(cc);
+      const code = ok2 ? parseInt(cc, 16) : NaN;
       try {
         return String.fromCodePoint(code);
       } catch {
@@ -7410,13 +7410,13 @@ var require_code = __commonJS({
       }
       get str() {
         var _a3;
-        return (_a3 = this._str) !== null && _a3 !== void 0 ? _a3 : this._str = this._items.reduce((s, c) => `${s}${c}`, "");
+        return (_a3 = this._str) !== null && _a3 !== void 0 ? _a3 : this._str = this._items.reduce((s, c2) => `${s}${c2}`, "");
       }
       get names() {
         var _a3;
-        return (_a3 = this._names) !== null && _a3 !== void 0 ? _a3 : this._names = this._items.reduce((names, c) => {
-          if (c instanceof Name)
-            names[c.str] = (names[c.str] || 0) + 1;
+        return (_a3 = this._names) !== null && _a3 !== void 0 ? _a3 : this._names = this._items.reduce((names, c2) => {
+          if (c2 instanceof Name)
+            names[c2.str] = (names[c2.str] || 0) + 1;
           return names;
         }, {});
       }
@@ -7646,12 +7646,12 @@ var require_scope = __commonJS({
             if (nameSet.has(name))
               return;
             nameSet.set(name, UsedValueState.Started);
-            let c = valueCode(name);
-            if (c) {
+            let c2 = valueCode(name);
+            if (c2) {
               const def = this.opts.es5 ? exports.varKinds.var : exports.varKinds.const;
-              code = (0, code_1._)`${code}${def} ${name} = ${c};${this.opts._n}`;
-            } else if (c = getCode === null || getCode === void 0 ? void 0 : getCode(name)) {
-              code = (0, code_1._)`${code}${c}${this.opts._n}`;
+              code = (0, code_1._)`${code}${def} ${name} = ${c2};${this.opts._n}`;
+            } else if (c2 = getCode === null || getCode === void 0 ? void 0 : getCode(name)) {
+              code = (0, code_1._)`${code}${c2}${this.opts._n}`;
             } else {
               throw new ValueError(name);
             }
@@ -8127,11 +8127,11 @@ var require_codegen = __commonJS({
         return this._leafNode(new AssignOp(lhs, exports.operators.ADD, rhs));
       }
       // appends passed SafeExpr to code or executes Block
-      code(c) {
-        if (typeof c == "function")
-          c();
-        else if (c !== code_1.nil)
-          this._leafNode(new AnyCode(c));
+      code(c2) {
+        if (typeof c2 == "function")
+          c2();
+        else if (c2 !== code_1.nil)
+          this._leafNode(new AnyCode(c2));
         return this;
       }
       // returns code for object literal for the passed argument list of key-value pairs
@@ -8338,24 +8338,24 @@ var require_codegen = __commonJS({
         return replaceName(expr);
       if (!canOptimize(expr))
         return expr;
-      return new code_1._Code(expr._items.reduce((items, c) => {
-        if (c instanceof code_1.Name)
-          c = replaceName(c);
-        if (c instanceof code_1._Code)
-          items.push(...c._items);
+      return new code_1._Code(expr._items.reduce((items, c2) => {
+        if (c2 instanceof code_1.Name)
+          c2 = replaceName(c2);
+        if (c2 instanceof code_1._Code)
+          items.push(...c2._items);
         else
-          items.push(c);
+          items.push(c2);
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
-        if (c === void 0 || names[n.str] !== 1)
+        const c2 = constants[n.str];
+        if (c2 === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
-        return c;
+        return c2;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c2) => c2 instanceof code_1.Name && names[c2.str] === 1 && constants[c2.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -8807,12 +8807,12 @@ var require_applicability = __commonJS({
     }
     exports.schemaHasRulesForType = schemaHasRulesForType;
     function shouldUseGroup(schema, group) {
-      return group.rules.some((rule) => shouldUseRule(schema, rule));
+      return group.rules.some((rule2) => shouldUseRule(schema, rule2));
     }
     exports.shouldUseGroup = shouldUseGroup;
-    function shouldUseRule(schema, rule) {
+    function shouldUseRule(schema, rule2) {
       var _a3;
-      return schema[rule.keyword] !== void 0 || ((_a3 = rule.definition.implements) === null || _a3 === void 0 ? void 0 : _a3.some((kwd) => schema[kwd] !== void 0));
+      return schema[rule2.keyword] !== void 0 || ((_a3 = rule2.definition.implements) === null || _a3 === void 0 ? void 0 : _a3.some((kwd) => schema[kwd] !== void 0));
     }
     exports.shouldUseRule = shouldUseRule;
   }
@@ -9864,9 +9864,9 @@ var require_validate = __commonJS({
       if (useDefaults)
         (0, defaults_1.assignDefaults)(it, group.type);
       gen.block(() => {
-        for (const rule of group.rules) {
-          if ((0, applicability_1.shouldUseRule)(schema, rule)) {
-            keywordCode(it, rule.keyword, rule.definition, group.type);
+        for (const rule2 of group.rules) {
+          if ((0, applicability_1.shouldUseRule)(schema, rule2)) {
+            keywordCode(it, rule2.keyword, rule2.definition, group.type);
           }
         }
       });
@@ -9901,9 +9901,9 @@ var require_validate = __commonJS({
     function checkKeywordTypes(it, ts) {
       const rules = it.self.RULES.all;
       for (const keyword in rules) {
-        const rule = rules[keyword];
-        if (typeof rule == "object" && (0, applicability_1.shouldUseRule)(it.schema, rule)) {
-          const { type } = rule.definition;
+        const rule2 = rules[keyword];
+        if (typeof rule2 == "object" && (0, applicability_1.shouldUseRule)(it.schema, rule2)) {
+          const { type } = rule2.definition;
           if (type.length && !type.some((t) => hasApplicableType(ts, t))) {
             strictTypesError(it, `missing type "${type.join(",")}" for keyword "${keyword}"`);
           }
@@ -11989,8 +11989,8 @@ var require_core = __commonJS({
         return this;
       }
       getKeyword(keyword) {
-        const rule = this.RULES.all[keyword];
-        return typeof rule == "object" ? rule.definition : !!rule;
+        const rule2 = this.RULES.all[keyword];
+        return typeof rule2 == "object" ? rule2.definition : !!rule2;
       }
       // Remove keyword
       removeKeyword(keyword) {
@@ -11998,7 +11998,7 @@ var require_core = __commonJS({
         delete RULES.keywords[keyword];
         delete RULES.all[keyword];
         for (const group of RULES.rules) {
-          const i = group.rules.findIndex((rule) => rule.keyword === keyword);
+          const i = group.rules.findIndex((rule2) => rule2.keyword === keyword);
           if (i >= 0)
             group.rules.splice(i, 1);
         }
@@ -12025,10 +12025,10 @@ var require_core = __commonJS({
           for (const seg of segments)
             keywords = keywords[seg];
           for (const key in rules) {
-            const rule = rules[key];
-            if (typeof rule != "object")
+            const rule2 = rules[key];
+            if (typeof rule2 != "object")
               continue;
-            const { $data } = rule.definition;
+            const { $data } = rule2.definition;
             const schema = keywords[key];
             if ($data && schema)
               keywords[key] = schemaOrData(schema);
@@ -12192,7 +12192,7 @@ var require_core = __commonJS({
       RULES.keywords[keyword] = true;
       if (!definition)
         return;
-      const rule = {
+      const rule2 = {
         keyword,
         definition: {
           ...definition,
@@ -12201,18 +12201,18 @@ var require_core = __commonJS({
         }
       };
       if (definition.before)
-        addBeforeRule.call(this, ruleGroup, rule, definition.before);
+        addBeforeRule.call(this, ruleGroup, rule2, definition.before);
       else
-        ruleGroup.rules.push(rule);
-      RULES.all[keyword] = rule;
+        ruleGroup.rules.push(rule2);
+      RULES.all[keyword] = rule2;
       (_a3 = definition.implements) === null || _a3 === void 0 ? void 0 : _a3.forEach((kwd) => this.addKeyword(kwd));
     }
-    function addBeforeRule(ruleGroup, rule, before) {
+    function addBeforeRule(ruleGroup, rule2, before) {
       const i = ruleGroup.rules.findIndex((_rule) => _rule.keyword === before);
       if (i >= 0) {
-        ruleGroup.rules.splice(i, 0, rule);
+        ruleGroup.rules.splice(i, 0, rule2);
       } else {
-        ruleGroup.rules.push(rule);
+        ruleGroup.rules.push(rule2);
         this.logger.warn(`rule ${before} is not defined`);
       }
     }
@@ -14778,9 +14778,9 @@ function fromDoc(text2) {
 }
 var list = (items) => items.length ? items.map((i) => `- ${i}`).join("\n") : "_none_";
 function renderHandover(h) {
-  const claims = h.done.length ? h.done.map((c, i) => `${i}. ${c.text}${c.evidence ? `
-   - evidence: ${c.evidence}` : ""}${c.cmd ? `
-   - check: \`${c.cmd}\`` : ""}`).join("\n") : "_none_";
+  const claims = h.done.length ? h.done.map((c2, i) => `${i}. ${c2.text}${c2.evidence ? `
+   - evidence: ${c2.evidence}` : ""}${c2.cmd ? `
+   - check: \`${c2.cmd}\`` : ""}`).join("\n") : "_none_";
   const g = h.git;
   const gitLine = g ? `branch \`${g.branch ?? "?"}\`, head \`${g.head?.slice(0, 10) ?? "?"}\`` + (g.base ? `, range \`${g.base.slice(0, 10)}..${g.head?.slice(0, 10)}\`` : "") + (g.dirty ? ", uncommitted changes" : "") + (g.worktree ? `, worktree \`${g.worktree}\`` : "") : "no git";
   const ack = h.acked_by ? `, acked by **${h.acked_by}** at ${h.acked_at}` : "";
@@ -14803,7 +14803,7 @@ ${list(h.verification)}`,
     `## Files touched
 ${list(h.files.map((f) => `\`${f}\``))}`,
     g?.commits?.length ? `## Commits
-${list(g.commits.map((c) => `\`${c}\``))}` : "",
+${list(g.commits.map((c2) => `\`${c2}\``))}` : "",
     h.tasks?.length ? `## Tasks
 ${list(h.tasks)}` : "",
     h.reviews.length ? `## Reviews
@@ -14963,7 +14963,7 @@ var Store = class _Store {
         status: "open",
         created: this.now(),
         goal: input2.goal,
-        done: (input2.done ?? []).map((c) => ({ text: c.text, ...c.evidence ? { evidence: c.evidence } : {}, ...c.cmd ? { cmd: c.cmd } : {} })),
+        done: (input2.done ?? []).map((c2) => ({ text: c2.text, ...c2.evidence ? { evidence: c2.evidence } : {}, ...c2.cmd ? { cmd: c2.cmd } : {} })),
         not_done: input2.not_done ?? [],
         next_steps: input2.next_steps ?? [],
         risks: input2.risks ?? [],
@@ -15112,10 +15112,10 @@ var Store = class _Store {
   compactCommit(agent, summaryText, ids) {
     if (!summaryText.trim()) throw new Error("shift: summary is empty");
     return withMutex(this.dir, () => {
-      const c = this.compactCandidates(0);
+      const c2 = this.compactCandidates(0);
       const allowed = new Map([
-        ...c.handovers.map((h) => [h.id, "handovers"]),
-        ...c.notes.map((n) => [n.id, "notes"])
+        ...c2.handovers.map((h) => [h.id, "handovers"]),
+        ...c2.notes.map((n) => [n.id, "notes"])
       ]);
       const bad = ids.filter((id) => !allowed.has(id));
       if (bad.length) throw new Error(`shift: not archivable (open, unread, decision or unknown): ${bad.join(", ")}`);
@@ -15123,7 +15123,7 @@ var Store = class _Store {
       for (const id of ids) {
         const sub = allowed.get(id);
         moves.push([sub, id]);
-        if (sub === "handovers") for (const r of c.handovers.find((h) => h.id === id).reviews) moves.push(["reviews", r]);
+        if (sub === "handovers") for (const r of c2.handovers.find((h) => h.id === id).reviews) moves.push(["reviews", r]);
       }
       const prev = this.summary();
       writeAtomic(this.p("SUMMARY.md"), toDoc({ updated: this.now(), by: agent, previous_update: prev?.updated ?? null }, summaryText));
@@ -15464,8 +15464,8 @@ ${lines.map((l) => `  - ${l}`).join("\n")}`);
   section("Your locks", mine.map((l) => `${l.path} \u2014 ${l.reason} (until ${l.expires})`));
   section("Recent decisions", decisions.map(noteLine));
   section("Recent activity", events.map((e) => `${e.ts} ${e.agent} ${e.type}${e.ref ? ` ${e.ref}` : ""}: ${e.summary}`));
-  const c = store.compactCandidates();
-  const piled = c.handovers.length + c.notes.length;
+  const c2 = store.compactCandidates();
+  const piled = c2.handovers.length + c2.notes.length;
   if (piled >= store.config().compact_threshold)
     out.push(`
 ${piled} old handovers/notes can be folded into the summary: run shift_compact when you have a moment.`);
@@ -22308,7 +22308,7 @@ var base64urlCharset = /^[A-Za-z0-9_-]*$/;
 function isValidBase64URL(data) {
   if (!base64urlCharset.test(data))
     return false;
-  const base643 = data.replace(/[-_]/g, (c) => c === "-" ? "+" : "/");
+  const base643 = data.replace(/[-_]/g, (c2) => c2 === "-" ? "+" : "/");
   const padded = base643.padEnd(Math.ceil(base643.length / 4) * 4, "=");
   return isValidBase64(padded);
 }
@@ -22629,7 +22629,7 @@ function capSize(inst, size) {
   const caps = sizeCaps(inst._zod.def.checks);
   if (!caps.length)
     return;
-  const cap = Math.min(...caps.map((c) => c[0]));
+  const cap = Math.min(...caps.map((c2) => c2[0]));
   const parse3 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
     const n = size(payload.value);
@@ -42486,25 +42486,25 @@ var Protocol = class {
     });
   }
   _resetTimeout(messageId) {
-    const info = this._timeoutInfo.get(messageId);
-    if (!info)
+    const info2 = this._timeoutInfo.get(messageId);
+    if (!info2)
       return false;
-    const totalElapsed = Date.now() - info.startTime;
-    if (info.maxTotalTimeout && totalElapsed >= info.maxTotalTimeout) {
+    const totalElapsed = Date.now() - info2.startTime;
+    if (info2.maxTotalTimeout && totalElapsed >= info2.maxTotalTimeout) {
       this._timeoutInfo.delete(messageId);
       throw McpError.fromError(ErrorCode.RequestTimeout, "Maximum total timeout exceeded", {
-        maxTotalTimeout: info.maxTotalTimeout,
+        maxTotalTimeout: info2.maxTotalTimeout,
         totalElapsed
       });
     }
-    clearTimeout(info.timeoutId);
-    info.timeoutId = setTimeout(info.onTimeout, info.timeout);
+    clearTimeout(info2.timeoutId);
+    info2.timeoutId = setTimeout(info2.onTimeout, info2.timeout);
     return true;
   }
   _cleanupTimeout(messageId) {
-    const info = this._timeoutInfo.get(messageId);
-    if (info) {
-      clearTimeout(info.timeoutId);
+    const info2 = this._timeoutInfo.get(messageId);
+    if (info2) {
+      clearTimeout(info2.timeoutId);
       this._timeoutInfo.delete(messageId);
     }
   }
@@ -42549,8 +42549,8 @@ var Protocol = class {
     this._progressHandlers.clear();
     this._taskProgressTokens.clear();
     this._pendingDebouncedNotifications.clear();
-    for (const info of this._timeoutInfo.values()) {
-      clearTimeout(info.timeoutId);
+    for (const info2 of this._timeoutInfo.values()) {
+      clearTimeout(info2.timeoutId);
     }
     this._timeoutInfo.clear();
     for (const controller of this._requestHandlerAbortControllers.values()) {
@@ -43452,12 +43452,12 @@ var ExperimentalServerTasks = class {
     if (params.messages.length > 0) {
       const lastMessage = params.messages[params.messages.length - 1];
       const lastContent = Array.isArray(lastMessage.content) ? lastMessage.content : [lastMessage.content];
-      const hasToolResults = lastContent.some((c) => c.type === "tool_result");
+      const hasToolResults = lastContent.some((c2) => c2.type === "tool_result");
       const previousMessage = params.messages.length > 1 ? params.messages[params.messages.length - 2] : void 0;
       const previousContent = previousMessage ? Array.isArray(previousMessage.content) ? previousMessage.content : [previousMessage.content] : [];
-      const hasPreviousToolUse = previousContent.some((c) => c.type === "tool_use");
+      const hasPreviousToolUse = previousContent.some((c2) => c2.type === "tool_use");
       if (hasToolResults) {
-        if (lastContent.some((c) => c.type !== "tool_result")) {
+        if (lastContent.some((c2) => c2.type !== "tool_result")) {
           throw new Error("The last message must contain only tool_result content if any is present");
         }
         if (!hasPreviousToolUse) {
@@ -43465,8 +43465,8 @@ var ExperimentalServerTasks = class {
         }
       }
       if (hasPreviousToolUse) {
-        const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
-        const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
+        const toolUseIds = new Set(previousContent.filter((c2) => c2.type === "tool_use").map((c2) => c2.id));
+        const toolResultIds = new Set(lastContent.filter((c2) => c2.type === "tool_result").map((c2) => c2.toolUseId));
         if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
@@ -43877,12 +43877,12 @@ var Server = class extends Protocol {
     if (params.messages.length > 0) {
       const lastMessage = params.messages[params.messages.length - 1];
       const lastContent = Array.isArray(lastMessage.content) ? lastMessage.content : [lastMessage.content];
-      const hasToolResults = lastContent.some((c) => c.type === "tool_result");
+      const hasToolResults = lastContent.some((c2) => c2.type === "tool_result");
       const previousMessage = params.messages.length > 1 ? params.messages[params.messages.length - 2] : void 0;
       const previousContent = previousMessage ? Array.isArray(previousMessage.content) ? previousMessage.content : [previousMessage.content] : [];
-      const hasPreviousToolUse = previousContent.some((c) => c.type === "tool_use");
+      const hasPreviousToolUse = previousContent.some((c2) => c2.type === "tool_use");
       if (hasToolResults) {
-        if (lastContent.some((c) => c.type !== "tool_result")) {
+        if (lastContent.some((c2) => c2.type !== "tool_result")) {
           throw new Error("The last message must contain only tool_result content if any is present");
         }
         if (!hasPreviousToolUse) {
@@ -43890,8 +43890,8 @@ var Server = class extends Protocol {
         }
       }
       if (hasPreviousToolUse) {
-        const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
-        const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
+        const toolUseIds = new Set(previousContent.filter((c2) => c2.type === "tool_use").map((c2) => c2.id));
+        const toolResultIds = new Set(lastContent.filter((c2) => c2.type === "tool_result").map((c2) => c2.toolUseId));
         if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
@@ -44042,7 +44042,7 @@ function validateToolName(name) {
   }
   if (!TOOL_NAME_REGEX.test(name)) {
     const invalidChars = name.split("").filter((char) => !/[A-Za-z0-9._-]/.test(char)).filter((char, index, arr) => arr.indexOf(char) === index);
-    warnings.push(`Tool name contains invalid characters: ${invalidChars.map((c) => `"${c}"`).join(", ")}`, "Allowed characters are: A-Z, a-z, 0-9, underscore (_), dash (-), and dot (.)");
+    warnings.push(`Tool name contains invalid characters: ${invalidChars.map((c2) => `"${c2}"`).join(", ")}`, "Allowed characters are: A-Z, a-z, 0-9, underscore (_), dash (-), and dot (.)");
     return {
       isValid: false,
       warnings
@@ -45037,21 +45037,21 @@ var StdioServerTransport = class {
 import { spawnSync } from "node:child_process";
 var SHELL_META = /[;&|`$<>(){}\n\r\\]/;
 function isAllowed(cmd, allow) {
-  const c = cmd.trim();
-  if (!c || SHELL_META.test(c)) return false;
+  const c2 = cmd.trim();
+  if (!c2 || SHELL_META.test(c2)) return false;
   return allow.some((p) => {
     const prefix = p.trim();
-    return !!prefix && (c === prefix || c.startsWith(prefix + " "));
+    return !!prefix && (c2 === prefix || c2.startsWith(prefix + " "));
   });
 }
 var tail = (s, n = 1500) => s.length > n ? "\u2026" + s.slice(-n) : s;
 function runChecks(h, root, opts) {
-  return h.done.map((c, i) => {
-    const base = { claim: i, text: c.text, cmd: c.cmd };
-    if (!c.cmd) return { ...base, ran: false, skipped: "no command" };
-    if (opts.mode === "allowlist" && !isAllowed(c.cmd, opts.allow))
+  return h.done.map((c2, i) => {
+    const base = { claim: i, text: c2.text, cmd: c2.cmd };
+    if (!c2.cmd) return { ...base, ran: false, skipped: "no command" };
+    if (opts.mode === "allowlist" && !isAllowed(c2.cmd, opts.allow))
       return { ...base, ran: false, skipped: "not in verify_allow; run it yourself with your own shell tool" };
-    const r = spawnSync(c.cmd, {
+    const r = spawnSync(c2.cmd, {
       cwd: root,
       shell: true,
       encoding: "utf8",
@@ -45165,7 +45165,7 @@ var GLYPHS = {
   T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."]
 };
 function wordmark(text2 = "SHIFT") {
-  const glyphs = [...text2].map((c) => GLYPHS[c] ?? GLYPHS.I);
+  const glyphs = [...text2].map((c2) => GLYPHS[c2] ?? GLYPHS.I);
   return Array.from({ length: 7 }, (_, y) => glyphs.map((g) => g[y]).join("."));
 }
 var MARK = ["####....", "####....", "####....", "########", "########", "....####", "....####", "....####"];
@@ -45187,7 +45187,7 @@ var ICONS = {
 var icon = (name, size = 16, title) => pixelSvg(ICONS[name], { size, title });
 
 // src/dashboard.ts
-var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var time3 = (iso) => iso ? `<time datetime="${esc2(iso)}">${esc2(iso.replace("T", " ").slice(0, 16))}</time>` : "\u2013";
 var TONE = {
   open: "active",
@@ -45211,9 +45211,9 @@ function sectionHead(id, title, ico, count, extra = "") {
 }
 function handoverCard(h, reviews) {
   const latest = h.reviews.map((id) => reviews.get(id)).filter((r) => !!r).at(-1);
-  const claims = h.done.map((c, i) => {
+  const claims = h.done.map((c2, i) => {
     const v = latest?.verdicts.find((x) => x.claim === i);
-    return `<li><span class="idx">${i}</span><div>${v ? tag(v.verdict) + " " : ""}${esc2(c.text)}${c.evidence ? `<div class="dim">evidence: ${esc2(c.evidence)}</div>` : ""}${c.cmd ? `<div><code>$ ${esc2(c.cmd)}</code></div>` : ""}${v?.note ? `<div class="err-text">${esc2(v.note)}</div>` : ""}</div></li>`;
+    return `<li><span class="idx">${i}</span><div>${v ? tag(v.verdict) + " " : ""}${esc2(c2.text)}${c2.evidence ? `<div class="dim">evidence: ${esc2(c2.evidence)}</div>` : ""}${c2.cmd ? `<div><code>$ ${esc2(c2.cmd)}</code></div>` : ""}${v?.note ? `<div class="err-text">${esc2(v.note)}</div>` : ""}</div></li>`;
   }).join("");
   const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul class="plain">${items.map((i) => `<li>${esc2(i)}</li>`).join("")}</ul>` : "";
   const g = h.git;
@@ -45223,9 +45223,9 @@ function handoverCard(h, reviews) {
     g?.head ? `<code>${esc2(g.head.slice(0, 8))}</code>` : "",
     h.acked_by ? `acked by ${esc2(h.acked_by)}` : ""
   ].filter(Boolean).join(" \xB7 ");
-  const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c) => c.text), ...h.tasks ?? []].join(" ").toLowerCase();
+  const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c2) => c2.text), ...h.tasks ?? []].join(" ").toLowerCase();
   return `<details class="card ho" data-status="${esc2(h.status)}" data-text="${esc2(search)}">
-<summary><span class="row">${tag(h.status)}<span class="who"><b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b></span><span class="goal">${esc2(
+<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b></span><span class="goal">${esc2(
     h.goal.split("\n")[0]
   )}</span></span><span class="dim nowrap">${time3(h.created)} \xB7 ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
 <div class="body">
@@ -45303,6 +45303,12 @@ h2 .px { color: var(--dim); }
   .board { grid-template-columns: 1fr; } .project { display: none; }
   .wrap, .bar { padding-left: 12px; padding-right: 12px; }
   .card .body { padding-left: 14px; } .settings summary span { display: none; }
+  .card summary { flex-direction: column; align-items: stretch; gap: 6px; }
+  .card .row { flex-wrap: wrap; row-gap: 6px; }
+  .card .goal { flex-basis: 100%; white-space: normal; padding-left: 20px; }
+  .card summary > .dim { padding-left: 20px; white-space: normal; align-self: flex-start; text-align: left; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 10px; gap: 10px; }
 }
 
 .stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
@@ -45329,8 +45335,9 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .card { margin-bottom: 8px; }
 .card summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; flex-wrap: wrap; }
 .card summary::-webkit-details-marker { display: none; }
-.card summary::before { content: "+"; color: var(--dim); width: 10px; }
-.card[open] summary::before { content: "-"; color: var(--lime); }
+.tog { width: 10px; flex: none; color: var(--dim); }
+.tog::before { content: "+"; }
+.card[open] .tog::before { content: "-"; color: var(--lime); }
 .card[open] { border-color: var(--dim); }
 .card .row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .card .who { white-space: nowrap; }
@@ -45774,18 +45781,18 @@ ${JSON.stringify(verdicts)}`;
       inputSchema: { keep_last: external_exports.number().int().min(0).optional().describe("Newest items of each kind to keep live (default 5).") }
     },
     g(({ keep_last }) => {
-      const c = store.compactCandidates(keep_last ?? 5);
-      const ids = [...c.handovers.map((h) => h.id), ...c.notes.map((n) => n.id)];
+      const c2 = store.compactCandidates(keep_last ?? 5);
+      const ids = [...c2.handovers.map((h) => h.id), ...c2.notes.map((n) => n.id)];
       if (!ids.length) return "Nothing to compact.";
       const cur = store.summary();
-      const reviewsOf = (id) => c.reviews.filter((r) => r.handover === id);
+      const reviewsOf = (id) => c2.reviews.filter((r) => r.handover === id);
       return [
         `## Current summary
 ${cur ? cur.text : "_none yet_"}`,
-        `## Handovers to fold in (${c.handovers.length})`,
-        ...c.handovers.map((h) => [renderHandover(h), ...reviewsOf(h.id).map((r) => renderReview(r, h))].join("\n\n")),
-        `## Notes to fold in (${c.notes.length})`,
-        ...c.notes.map((n) => `### ${n.id}
+        `## Handovers to fold in (${c2.handovers.length})`,
+        ...c2.handovers.map((h) => [renderHandover(h), ...reviewsOf(h.id).map((r) => renderReview(r, h))].join("\n\n")),
+        `## Notes to fold in (${c2.notes.length})`,
+        ...c2.notes.map((n) => `### ${n.id}
 ${renderNote(n)}`),
         `## ids
 ${JSON.stringify(ids)}`
@@ -45952,9 +45959,9 @@ ${claimed.map(lockLine).join("\n")}`;
     "shift_check",
     { description: "Check whether paths are locked by another agent.", inputSchema: { paths: external_exports.array(external_exports.string()).min(1) } },
     g(({ paths }) => {
-      const c = store.conflicts(agent(), paths);
-      return c.length ? `Locked by others:
-${c.map(lockLine).join("\n")}` : "Free.";
+      const c2 = store.conflicts(agent(), paths);
+      return c2.length ? `Locked by others:
+${c2.map(lockLine).join("\n")}` : "Free.";
     })
   );
   return server;
@@ -46004,8 +46011,87 @@ function removeWorktree(store, agent, name, force = false) {
   return dir;
 }
 
+// src/term.ts
+var enabled = () => !process.env.NO_COLOR && (process.env.FORCE_COLOR ? process.env.FORCE_COLOR !== "0" : !!process.stdout.isTTY);
+var rgb = (hex3) => {
+  const n = parseInt(hex3.slice(1), 16);
+  return `${n >> 16 & 255};${n >> 8 & 255};${n & 255}`;
+};
+var paint = (hex3, bold = false) => (s) => enabled() ? `\x1B[${bold ? "1;" : ""}38;2;${rgb(hex3)}m${s}\x1B[0m` : s;
+var c = {
+  lime: paint("#D6FF72"),
+  limeBold: paint("#D6FF72", true),
+  text: paint("#F4F4F5"),
+  bold: paint("#F4F4F5", true),
+  dim: paint("#9699A3"),
+  line: paint("#34363D"),
+  err: paint("#FF6B6B")
+};
+function halfBlocks(rows) {
+  const out = [];
+  for (let y = 0; y < rows.length; y += 2) {
+    const top = rows[y], bottom = rows[y + 1] ?? "";
+    const w = Math.max(top.length, bottom.length);
+    let line = "";
+    for (let x = 0; x < w; x++) {
+      const t = top[x] === "#", b = bottom[x] === "#";
+      line += t && b ? "\u2588" : t ? "\u2580" : b ? "\u2584" : " ";
+    }
+    out.push(line);
+  }
+  return out;
+}
+function banner(subtitle) {
+  const mark = halfBlocks(MARK);
+  const wm = halfBlocks(["", ...wordmark()]);
+  const lines = mark.map((m, i) => `${c.lime(m)}  ${c.bold(wm[i] ?? "")}`);
+  if (subtitle) lines[lines.length - 1] += `   ${c.dim(subtitle)}`;
+  return lines.join("\n");
+}
+var rule = (width = 48) => c.line("\u2500".repeat(width));
+var STATUS_TONE = {
+  open: c.lime,
+  acked: c.lime,
+  doing: c.lime,
+  question: c.lime,
+  verified: c.bold,
+  done: c.bold,
+  confirmed: c.bold,
+  decision: c.bold,
+  disputed: c.err,
+  blocked: c.err,
+  warning: c.err,
+  partial: c.dim,
+  unverified: c.dim,
+  todo: c.dim,
+  dropped: c.dim
+};
+var tagStatuses = (line) => line.replace(/\[([a-z]+)\]/g, (m, s) => STATUS_TONE[s] ? STATUS_TONE[s](`[${s}]`) : m);
+function styleStatus(text2) {
+  return text2.split("\n").map((line, i) => {
+    if (i === 0) return c.dim(line);
+    if (/^\S.*:$/.test(line)) return `${c.lime("\u25A0")} ${c.bold(line.slice(0, -1).toUpperCase())}`;
+    if (line.startsWith("  - ")) return `  ${c.line("\u25AA")} ${tagStatuses(line.slice(4))}`;
+    if (line === "Nothing pending.") return c.dim("\u25A1 nothing pending");
+    return line;
+  }).join("\n");
+}
+function styleUsage(usage) {
+  return usage.split("\n").map((line) => {
+    const m = /^(\s+)(shiftctl .*?)(\s{2,})(.*)$/.exec(line);
+    if (m) return `${m[1]}${c.text(m[2])}${m[3]}${c.dim(m[4])}`;
+    if (/^\s+shiftctl /.test(line)) return c.text(line);
+    if (/^\s{10,}\S/.test(line)) return c.dim(line);
+    if (/^[A-Z][a-z]+:/.test(line)) return c.lime(line);
+    return line;
+  }).join("\n");
+}
+var ok = (s) => `${c.lime("\u25A0")} ${s}`;
+var fail = (s) => `${c.err("\u25A0")} ${s}`;
+var info = (s) => `${c.line("\u25A0")} ${c.dim(s)}`;
+
 // src/cli.ts
-var USAGE = `shiftctl \u2014 multi-agent handover protocol
+var USAGE = `shift changes for AI coding agents
 
 Usage:
   shiftctl mcp                          start the MCP server (stdio)
@@ -46044,26 +46130,27 @@ async function main(argv) {
     case "init": {
       const store = openStore();
       store.init();
-      console.log(`Initialized ${store.dir}`);
+      console.log(ok(`set up ${c.bold(store.dir)}`));
       const md = flag(rest, "--agents-md");
-      if (md) console.log(appendSnippet(path9.resolve(store.root, md)));
+      if (md) console.log(ok(appendSnippet(path9.resolve(store.root, md))));
+      console.log(info("settings: .shift/config.yml \xB7 dashboard: shiftctl ui --open"));
       return 0;
     }
     case "status":
-      console.log(statusText(openStore(), resolveAgent(flag(rest, "--agent") ?? "human")));
+      console.log(styleStatus(statusText(openStore(), resolveAgent(flag(rest, "--agent") ?? "human"))));
       return 0;
     case "verify": {
       const id = rest.find((a) => !a.startsWith("--"));
       if (!id) throw new Error("usage: shiftctl verify ID [--yes] [--record] [--agent NAME]");
       const store = openStore();
       const h = store.getHandover(id);
-      const cmds = h.done.map((c, i) => c.cmd ? `  ${i}. ${c.cmd}` : "").filter(Boolean);
+      const cmds = h.done.map((c2, i) => c2.cmd ? `  ${i}. ${c2.cmd}` : "").filter(Boolean);
       if (!cmds.length) {
-        console.log(`${id} has no claim commands.`);
+        console.log(info(`${id} has no claim commands.`));
         return 0;
       }
-      console.log(`Commands from ${h.from}'s handover ${id} (run in ${store.root}):
-${cmds.join("\n")}`);
+      console.log(`${c.bold(`Commands from ${h.from}'s handover ${id}`)} ${c.dim(`(run in ${store.root})`)}
+${c.text(cmds.join("\n"))}`);
       if (!rest.includes("--yes")) {
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
         const answer = await rl.question("Run them? [y/N] ");
@@ -46072,11 +46159,13 @@ ${cmds.join("\n")}`);
       }
       const cfg = store.config();
       const results = runChecks(h, store.root, { mode: "all", allow: [], timeoutSeconds: cfg.verify_timeout_seconds });
-      console.log(renderChecks(results));
+      console.log(
+        renderChecks(results).replace(/^(\s+- )PASS/gm, (_, p) => p + c.lime("PASS")).replace(/^(\s+- )(FAIL \(exit \d+\)|TIMEOUT)/gm, (_, p, s) => p + c.err(s)).replace(/^(\s+- )NOT RUN/gm, (_, p) => p + c.dim("NOT RUN"))
+      );
       if (rest.includes("--record")) {
         const agent = resolveAgent(flag(rest, "--agent") ?? "human");
         const { review: r, reopened } = reviewAndSync(store, agent, id, { verdicts: verdictsFrom(results), summary: `shiftctl verify by ${agent}` });
-        console.log(`Recorded review ${r.id}: ${r.result}${reopened.length ? `; reopened ${reopened.map((t) => t.id).join(", ")}` : ""}`);
+        console.log(ok(tagStatuses(`recorded review ${r.id} [${r.result}]${reopened.length ? `; reopened ${reopened.map((t) => t.id).join(", ")}` : ""}`)));
       }
       return results.some((r) => r.ran && r.exit !== 0) ? 2 : 0;
     }
@@ -46086,19 +46175,19 @@ ${cmds.join("\n")}`);
       const agent = resolveAgent(flag(rest, "--agent") ?? "human");
       if (sub === "add" && name) {
         const wt = addWorktree(store, agent, name, flag(rest, "--base"));
-        console.log(`Created ${wt.path} on branch ${wt.branch}.
-Start an agent there, for example:
-  cd ${wt.path} && SHIFT_AGENT=${name} claude`);
+        console.log(`${ok(`created ${c.bold(wt.path)} on branch ${c.lime(wt.branch)}`)}
+${info("start an agent there, for example:")}
+  ${c.text(`cd ${wt.path} && SHIFT_AGENT=${name} claude`)}`);
         return 0;
       }
       if (sub === "remove" && name) {
-        console.log(`Removed ${removeWorktree(store, agent, name, rest.includes("--force"))} (branch shift/${name} kept).`);
+        console.log(ok(`removed ${removeWorktree(store, agent, name, rest.includes("--force"))} ${c.dim(`(branch shift/${name} kept)`)}`));
         return 0;
       }
       if (sub === "list" || sub === void 0) {
         const base = worktreeBase(store);
         for (const w of listWorktrees(store))
-          console.log(`${w.main ? "main " : w.path.startsWith(base + path9.sep) ? "shift" : "other"}  ${w.branch ?? "(detached)"}  ${w.path}`);
+          console.log(`${w.main ? c.dim("main ") : w.path.startsWith(base + path9.sep) ? c.lime("shift") : c.dim("other")}  ${c.text((w.branch ?? "(detached)").padEnd(24))}  ${c.dim(w.path)}`);
         return 0;
       }
       throw new Error("usage: shiftctl worktree add NAME [--base REF] | list | remove NAME [--force]");
@@ -46110,15 +46199,15 @@ Start an agent there, for example:
       const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
       const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || void 0 });
       const out = render();
-      console.log(`Wrote ${out}`);
+      console.log(ok(`dashboard ${c.bold(out)}`));
       if (rest.includes("--open")) openFile(out);
       if (!watch) return 0;
-      console.log(`Regenerating every ${watch}s; Ctrl+C to stop.`);
+      console.log(`${c.lime("\u25A0")} ${c.lime(`live \xB7 every ${watch}s`)} ${c.dim("\xB7 Ctrl+C to stop")}`);
       setInterval(() => {
         try {
           render();
         } catch (err) {
-          console.error(err.message);
+          console.error(fail(err.message));
         }
       }, watch * 1e3);
       return -1;
@@ -46129,13 +46218,15 @@ Start an agent there, for example:
       const kind = flag(rest, "--kind") ?? "note";
       if (!["note", "decision", "question", "answer", "warning"].includes(kind)) throw new Error(`shift: unknown kind "${kind}"`);
       const n = openStore().addNote(resolveAgent(flag(rest, "--agent") ?? "human"), { text: text2, kind, to: flag(rest, "--to"), ref: flag(rest, "--ref") });
-      console.log(`Saved ${n.id}.`);
+      console.log(ok(`saved ${n.id}`));
       return 0;
     }
     case "inbox": {
       const notes = openStore().readInbox(resolveAgent(flag(rest, "--agent") ?? "human"));
-      console.log(notes.length ? notes.map((n) => `${n.id}
-${renderNote(n)}`).join("\n\n") : "Inbox empty.");
+      console.log(notes.length ? notes.map((n) => `${c.lime("\u25A0")} ${c.dim(n.id)}
+${renderNote(n)}`).join(`
+${rule()}
+`) : info("inbox empty"));
       return 0;
     }
     case "hooks-config": {
@@ -46167,12 +46258,16 @@ ${renderNote(n)}`).join("\n\n") : "Inbox empty.");
     case "help":
     case "--help":
     case "-h":
-      console.log(USAGE);
+      console.log(`
+${banner()}
+
+${styleUsage(USAGE)}
+`);
       return 0;
     default:
-      console.error(`Unknown command "${cmd}".
+      console.error(`${fail(`unknown command "${cmd}"`)}
 
-${USAGE}`);
+${styleUsage(USAGE)}`);
       return 1;
   }
 }
@@ -46181,7 +46276,7 @@ main(process.argv.slice(2)).then(
     if (code >= 0) process.exit(code);
   },
   (err) => {
-    console.error(err instanceof Error ? err.message : err);
+    console.error(fail(String(err instanceof Error ? err.message : err)));
     process.exit(1);
   }
 );

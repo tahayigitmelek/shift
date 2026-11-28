@@ -256,3 +256,31 @@ describe("init helpers", () => {
     expect(appendSnippet(path.join(root, ".cursor/rules/shift.mdc"))).toMatch(/Added/);
   });
 });
+
+describe("pixel + terminal theme", () => {
+  it("wordmark is 7 rows, one glyph column gap, svg uses crisp rects", async () => {
+    const { wordmark, pixelSvg, MARK } = await import("../src/pixel.js");
+    const wm = wordmark();
+    expect(wm).toHaveLength(7);
+    expect(wm[0]).toHaveLength(5 * 5 + 4);
+    const svg = pixelSvg(MARK, { size: 16, title: "shift" });
+    expect(svg).toContain('shape-rendering="crispEdges"');
+    expect(svg).toContain('aria-label="shift"');
+    expect(svg.match(/<rect/g)!.length).toBe(8); // one merged run per row
+  });
+
+  it("emits no escape codes with NO_COLOR, styles status sections with color", async () => {
+    const term = await import("../src/term.js");
+    const text = 'shift · you are "claude"\n\nHandovers waiting for you:\n  - ho-1 [disputed] a → b: x\n\nNothing pending.';
+    process.env.NO_COLOR = "1";
+    const plain = term.styleStatus(text);
+    expect(plain).not.toMatch(/\x1b\[/);
+    expect(plain).toContain("■ HANDOVERS WAITING FOR YOU");
+    expect(plain).toContain("  ▪ ho-1 [disputed]");
+    delete process.env.NO_COLOR;
+    process.env.FORCE_COLOR = "1";
+    expect(term.styleStatus(text)).toContain("\x1b[38;2;255;107;107m[disputed]");
+    expect(term.banner().split("\n")).toHaveLength(4);
+    delete process.env.FORCE_COLOR;
+  });
+});

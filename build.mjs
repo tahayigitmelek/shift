@@ -21,3 +21,15 @@ await build({
   },
   logLevel: "info",
 });
+
+// brand assets (assets/logo.svg, assets/banner.svg) from the UI's pixel bitmaps
+const gen = await build({ entryPoints: ["scripts/assets.ts"], bundle: true, platform: "node", format: "esm", write: false, logLevel: "silent" });
+const { writeFileSync, rmSync } = await import("node:fs");
+const tmp = new URL("./.assets-gen.mjs", import.meta.url);
+writeFileSync(tmp, gen.outputFiles[0].text);
+process.argv[2] = "assets";
+try {
+  await import(tmp.href);
+} finally {
+  rmSync(tmp);
+}

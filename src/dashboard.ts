@@ -70,7 +70,7 @@ function handoverCard(h: Handover, reviews: Map<string, Review>): string {
     .join(" · ");
   const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c) => c.text), ...(h.tasks ?? [])].join(" ").toLowerCase();
   return `<details class="card ho" data-status="${esc(h.status)}" data-text="${esc(search)}">
-<summary><span class="row">${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> → <b>${esc(h.to)}</b></span><span class="goal">${esc(
+<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> → <b>${esc(h.to)}</b></span><span class="goal">${esc(
     h.goal.split("\n")[0],
   )}</span></span><span class="dim nowrap">${time(h.created)} · ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
 <div class="body">
@@ -163,6 +163,12 @@ h2 .px { color: var(--dim); }
   .board { grid-template-columns: 1fr; } .project { display: none; }
   .wrap, .bar { padding-left: 12px; padding-right: 12px; }
   .card .body { padding-left: 14px; } .settings summary span { display: none; }
+  .card summary { flex-direction: column; align-items: stretch; gap: 6px; }
+  .card .row { flex-wrap: wrap; row-gap: 6px; }
+  .card .goal { flex-basis: 100%; white-space: normal; padding-left: 20px; }
+  .card summary > .dim { padding-left: 20px; white-space: normal; align-self: flex-start; text-align: left; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 10px; gap: 10px; }
 }
 
 .stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
@@ -189,8 +195,9 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .card { margin-bottom: 8px; }
 .card summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; flex-wrap: wrap; }
 .card summary::-webkit-details-marker { display: none; }
-.card summary::before { content: "+"; color: var(--dim); width: 10px; }
-.card[open] summary::before { content: "-"; color: var(--lime); }
+.tog { width: 10px; flex: none; color: var(--dim); }
+.tog::before { content: "+"; }
+.card[open] .tog::before { content: "-"; color: var(--lime); }
 .card[open] { border-color: var(--dim); }
 .card .row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .card .who { white-space: nowrap; }
