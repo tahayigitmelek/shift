@@ -11,6 +11,7 @@ Other AI agents (Codex, Gemini, Cursor, other Claude sessions) work in this proj
 
 | Moment | Action |
 |--------|--------|
+| The user asks to set up shift in a project | `shift_init` |
 | Session start, or the injected context lists pending items | `shift_status`; `shift_inbox` if there are messages |
 | Big piece of work, several agents available | Split it with `shift_task_add` (use `depends_on`) |
 | Looking for something to do | `shift_task_list` scope `ready`, then `shift_task_take` |

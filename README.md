@@ -139,7 +139,8 @@ Restart Claude Code. You get:
   Claude edits (auto-claim),
 - a `SessionEnd` hook that releases those automatic locks,
 - an opt-in `Stop` hook that reminds Claude to write a handover,
-- the commands `/shift:handover`, `/shift:review`, `/shift:status`, `/shift:plan` and `/shift:tasks`,
+- the commands `/shift:init`, `/shift:handover`, `/shift:review`, `/shift:status`, `/shift:plan`,
+  `/shift:tasks` and `/shift:ui`,
 - the `shift-protocol` skill, which tells Claude when to use each tool.
 
 ### Codex
@@ -206,20 +207,27 @@ Run `node /path/to/shift/dist/shiftctl.mjs mcp` as a stdio MCP server, started i
 directory. Put the protocol block (`shiftctl snippet`) wherever that agent reads its instructions.
 
 > Tip: create an alias so you can type `shiftctl` directly:
-> `alias shiftctl="node /path/to/shift/dist/shiftctl.mjs"`. The command is not called `shift`
+> `alias shiftctl="node /path/to/shift/dist/shiftctl.mjs"`. With the Claude Code plugin installed, the
+> bundle is at `~/.claude/plugins/marketplaces/shift/dist/shiftctl.mjs`. The command is not called `shift`
 > because `shift` is a shell builtin.
 
 ## Quick start
 
-In your project:
+In Claude Code, inside your project:
 
-```bash
-shiftctl init --agents-md AGENTS.md   # or GEMINI.md, CLAUDE.md, ...
+```
+/shift:init
 ```
 
-This creates `.shift/` and appends the protocol block to the given file. It is safe to run twice.
-You can skip `init`: the first write from any agent creates `.shift/` too, but the instructions
-block is only added by `init`.
+This creates `.shift/` and adds the protocol block to `AGENTS.md` (read by Codex, Cursor and
+others), plus `GEMINI.md` if it exists. Name other files to use them instead:
+`/shift:init AGENTS.md GEMINI.md .cursor/rules/shift.mdc`. It is safe to run twice.
+
+Without Claude Code, ask any agent to call the `shift_init` tool, or run
+`shiftctl init --agents-md AGENTS.md`.
+
+You can skip init: the first write from any agent (a note, task or handover) creates `.shift/` too,
+but only init adds the protocol block for the other agents.
 
 Check the state at any time:
 
@@ -668,6 +676,8 @@ Use `SHIFT_AGENT` whenever you run two instances of the same AI, or if you want 
 
 | Tool | Arguments | Returns |
 |------|-----------|---------|
+| `shift_init` | `instruction_files[]` (default `AGENTS.md` + existing `GEMINI.md`; `[]` for none) | What was created or changed |
+| `shift_dashboard` | `open` (default true) | Path of the written `.shift/dashboard.html` |
 | `shift_status` | none | Overview: project summary, active agents, handovers waiting for you, your disputed handovers, unread messages, your tasks, ready tasks, locks, recent decisions, recent activity |
 | `shift_handover_create` | `goal` (required), `to`, `done[] {text, evidence, cmd}`, `not_done[]`, `next_steps[]`, `risks[]`, `verification[]`, `files[]`, `tasks[]`, `keep_locks` | The new handover, rendered; your locks are released |
 | `shift_handover_list` | `scope`: `pending` (default) \| `mine` \| `all`; `status[]`; `limit` | One line per handover |
@@ -702,6 +712,8 @@ Errors come back as MCP tool errors (`isError: true`) with a readable message, f
 | `PreToolUse` hook (`Edit\|Write\|MultiEdit\|NotebookEdit`) | If the target file is locked by another agent, returns `deny` or `ask` per `lock_mode`, with the holder and reason. Otherwise, with `auto_claim`, locks the file for Claude |
 | `SessionEnd` hook | Releases Claude's automatic locks; explicit claims stay |
 | `Stop` hook | Opt-in handover reminder (`remind_handover`) |
+| `/shift:init [files]` | Creates `.shift/` and adds the protocol block to the instruction files |
+| `/shift:ui` | Writes and opens the dashboard |
 | `/shift:handover [agent] [context]` | Re-checks the work, releases locks, writes a handover with evidence-backed claims |
 | `/shift:review [id]` | Reads and acks a handover, runs `shift_verify`, checks the remaining claims, then records the review |
 | `/shift:status` | Shows `shift_status` and unread messages, without acting |
@@ -718,7 +730,7 @@ shiftctl mcp                            Start the MCP server on stdio
 shiftctl init [--agents-md FILE]        Create .shift/; optionally append the protocol block to FILE
 shiftctl status [--agent NAME]          Show the overview from NAME's point of view (default: human)
 shiftctl stats                          Per-agent track record
-shiftctl ui [--open] [--watch [S]] [--out FILE]
+shiftctl ui [--open] [--watch [S]] [--out FILE]   (or /shift:ui, shift_dashboard)
                                         HTML dashboard (default .shift/dashboard.html)
 shiftctl worktree add NAME [--base REF] New worktree on branch shift/NAME, sharing .shift/
 shiftctl worktree list | remove NAME [--force]
@@ -937,10 +949,14 @@ Planned or under consideration:
 npm install
 npm test            # vitest
 npm run typecheck   # tsc --noEmit
-npm run build       # bundles src/cli.ts to dist/shiftctl.mjs
+npm run build       # bundles src/cli.ts to dist/shiftctl.mjs, version injected from package.json
 ```
 
 Commit `dist/` after building: the plugin runs `dist/shiftctl.mjs` directly, without `npm install`.
+
+To release, bump `version` in both `package.json` and `.claude-plugin/plugin.json` (the build fails
+if they differ), rebuild, commit, tag. Claude Code only picks up a plugin update when the version
+changes.
 
 Source layout:
 

@@ -236,3 +236,21 @@ describe("hook adapters", () => {
     expect(gemini.hooks.BeforeTool[0].matcher).toBe("write_file|replace");
   });
 });
+
+describe("init helpers", () => {
+  it("picks AGENTS.md (+ GEMINI.md if present), appends the block once, refuses outside paths", async () => {
+    const { appendSnippet, instructionFiles } = await import("../src/snippet.js");
+    expect(instructionFiles(root)).toEqual([path.join(root, "AGENTS.md")]);
+    fs.writeFileSync(path.join(root, "GEMINI.md"), "# mine\n");
+    expect(instructionFiles(root)).toEqual([path.join(root, "AGENTS.md"), path.join(root, "GEMINI.md")]);
+    expect(instructionFiles(root, [".cursor/rules/shift.mdc"])).toEqual([path.join(root, ".cursor/rules/shift.mdc")]);
+    expect(() => instructionFiles(root, ["../x.md"])).toThrow(/outside/);
+    const g = path.join(root, "GEMINI.md");
+    expect(appendSnippet(g)).toMatch(/Added/);
+    expect(appendSnippet(g)).toMatch(/already/);
+    const text = fs.readFileSync(g, "utf8");
+    expect(text.startsWith("# mine\n\n<!-- shift:begin -->")).toBe(true);
+    expect(text.match(/shift:begin/g)).toHaveLength(1);
+    expect(appendSnippet(path.join(root, ".cursor/rules/shift.mdc"))).toMatch(/Added/);
+  });
+});

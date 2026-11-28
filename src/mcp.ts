@@ -21,8 +21,12 @@ import {
   updateTask,
 } from "./tasks.js";
 import { agentStats, renderStats } from "./stats.js";
+import { appendSnippet, instructionFiles } from "./snippet.js";
+import { openFile, writeDashboard } from "./dashboard.js";
 
-const VERSION = "0.1.0";
+declare const __SHIFT_VERSION__: string;
+// injected by esbuild from package.json; "dev" when running from source (tests)
+const VERSION = typeof __SHIFT_VERSION__ === "string" ? __SHIFT_VERSION__ : "dev";
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
 
@@ -51,6 +55,42 @@ export function createServer(store: Store, agentOverride?: string): McpServer {
       } catch {}
       return fn(args);
     });
+
+  server.registerTool(
+    "shift_init",
+    {
+      description:
+        "Set up shift in this project: create .shift/ and add the protocol block to the instruction files other agents read (default AGENTS.md, plus GEMINI.md if present). Safe to run again. Only run it when the user asks to set up shift.",
+      inputSchema: {
+        instruction_files: z
+          .array(z.string())
+          .optional()
+          .describe("Files to add the protocol block to, relative to the project root, e.g. ['AGENTS.md', 'GEMINI.md', '.cursor/rules/shift.mdc']. Pass [] for none."),
+      },
+    },
+    g(({ instruction_files }) => {
+      const fresh = !store.initialized;
+      store.init();
+      const files = instruction_files && instruction_files.length === 0 ? [] : instructionFiles(store.root, instruction_files);
+      const lines = files.map((f) => appendSnippet(f));
+      store.touch(agent(), 0);
+      return [`${fresh ? "Created" : "Already had"} ${store.dir}.`, ...lines, "Config: .shift/config.yml"].join("\n");
+    }),
+  );
+
+  server.registerTool(
+    "shift_dashboard",
+    {
+      description: "Write the HTML dashboard (.shift/dashboard.html: handovers, tasks, agents, locks, activity) and optionally open it in the browser.",
+      inputSchema: { open: z.boolean().optional().describe("Open it with the default browser (default true).") },
+    },
+    g(({ open }) => {
+      if (!store.initialized) throw new Error("shift: not set up in this project yet; run shift_init first");
+      const out = writeDashboard(store);
+      if (open !== false) openFile(out);
+      return `Dashboard: ${out}`;
+    }),
+  );
 
   server.registerTool(
     "shift_status",

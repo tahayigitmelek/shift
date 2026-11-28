@@ -113,17 +113,17 @@ var require_visit = __commonJS({
     visit2.BREAK = BREAK;
     visit2.SKIP = SKIP;
     visit2.REMOVE = REMOVE;
-    function visit_(key, node2, visitor, path8) {
-      const ctrl = callVisitor(key, node2, visitor, path8);
+    function visit_(key, node2, visitor, path10) {
+      const ctrl = callVisitor(key, node2, visitor, path10);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path8, ctrl);
-        return visit_(key, ctrl, visitor, path8);
+        replaceNode(key, path10, ctrl);
+        return visit_(key, ctrl, visitor, path10);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path8 = Object.freeze(path8.concat(node2));
+          path10 = Object.freeze(path10.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = visit_(i, node2.items[i], visitor, path8);
+            const ci = visit_(i, node2.items[i], visitor, path10);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -134,13 +134,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path8 = Object.freeze(path8.concat(node2));
-          const ck = visit_("key", node2.key, visitor, path8);
+          path10 = Object.freeze(path10.concat(node2));
+          const ck = visit_("key", node2.key, visitor, path10);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = visit_("value", node2.value, visitor, path8);
+          const cv = visit_("value", node2.value, visitor, path10);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -161,17 +161,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node2, visitor, path8) {
-      const ctrl = await callVisitor(key, node2, visitor, path8);
+    async function visitAsync_(key, node2, visitor, path10) {
+      const ctrl = await callVisitor(key, node2, visitor, path10);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path8, ctrl);
-        return visitAsync_(key, ctrl, visitor, path8);
+        replaceNode(key, path10, ctrl);
+        return visitAsync_(key, ctrl, visitor, path10);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path8 = Object.freeze(path8.concat(node2));
+          path10 = Object.freeze(path10.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = await visitAsync_(i, node2.items[i], visitor, path8);
+            const ci = await visitAsync_(i, node2.items[i], visitor, path10);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -182,13 +182,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path8 = Object.freeze(path8.concat(node2));
-          const ck = await visitAsync_("key", node2.key, visitor, path8);
+          path10 = Object.freeze(path10.concat(node2));
+          const ck = await visitAsync_("key", node2.key, visitor, path10);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = await visitAsync_("value", node2.value, visitor, path8);
+          const cv = await visitAsync_("value", node2.value, visitor, path10);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -215,23 +215,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node2, visitor, path8) {
+    function callVisitor(key, node2, visitor, path10) {
       if (typeof visitor === "function")
-        return visitor(key, node2, path8);
+        return visitor(key, node2, path10);
       if (identity.isMap(node2))
-        return visitor.Map?.(key, node2, path8);
+        return visitor.Map?.(key, node2, path10);
       if (identity.isSeq(node2))
-        return visitor.Seq?.(key, node2, path8);
+        return visitor.Seq?.(key, node2, path10);
       if (identity.isPair(node2))
-        return visitor.Pair?.(key, node2, path8);
+        return visitor.Pair?.(key, node2, path10);
       if (identity.isScalar(node2))
-        return visitor.Scalar?.(key, node2, path8);
+        return visitor.Scalar?.(key, node2, path10);
       if (identity.isAlias(node2))
-        return visitor.Alias?.(key, node2, path8);
+        return visitor.Alias?.(key, node2, path10);
       return void 0;
     }
-    function replaceNode(key, path8, node2) {
-      const parent = path8[path8.length - 1];
+    function replaceNode(key, path10, node2) {
+      const parent = path10[path10.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node2;
       } else if (identity.isPair(parent)) {
@@ -843,10 +843,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path8, value) {
+    function collectionFromPath(schema, path10, value) {
       let v = value;
-      for (let i = path8.length - 1; i >= 0; --i) {
-        const k = path8[i];
+      for (let i = path10.length - 1; i >= 0; --i) {
+        const k = path10[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -865,7 +865,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path8) => path8 == null || typeof path8 === "object" && !!path8[Symbol.iterator]().next().done;
+    var isEmptyPath = (path10) => path10 == null || typeof path10 === "object" && !!path10[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -895,11 +895,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path8, value) {
-        if (isEmptyPath(path8))
+      addIn(path10, value) {
+        if (isEmptyPath(path10))
           this.add(value);
         else {
-          const [key, ...rest] = path8;
+          const [key, ...rest] = path10;
           const node2 = this.get(key, true);
           if (identity.isCollection(node2))
             node2.addIn(rest, value);
@@ -913,8 +913,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path8) {
-        const [key, ...rest] = path8;
+      deleteIn(path10) {
+        const [key, ...rest] = path10;
         if (rest.length === 0)
           return this.delete(key);
         const node2 = this.get(key, true);
@@ -928,8 +928,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path8, keepScalar) {
-        const [key, ...rest] = path8;
+      getIn(path10, keepScalar) {
+        const [key, ...rest] = path10;
         const node2 = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node2) ? node2.value : node2;
@@ -947,8 +947,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path8) {
-        const [key, ...rest] = path8;
+      hasIn(path10) {
+        const [key, ...rest] = path10;
         if (rest.length === 0)
           return this.has(key);
         const node2 = this.get(key, true);
@@ -958,8 +958,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path8, value) {
-        const [key, ...rest] = path8;
+      setIn(path10, value) {
+        const [key, ...rest] = path10;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3474,9 +3474,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path8, value) {
+      addIn(path10, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path8, value);
+          this.contents.addIn(path10, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3551,14 +3551,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path8) {
-        if (Collection.isEmptyPath(path8)) {
+      deleteIn(path10) {
+        if (Collection.isEmptyPath(path10)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path8) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path10) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3573,10 +3573,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path8, keepScalar) {
-        if (Collection.isEmptyPath(path8))
+      getIn(path10, keepScalar) {
+        if (Collection.isEmptyPath(path10))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path8, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path10, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3587,10 +3587,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path8) {
-        if (Collection.isEmptyPath(path8))
+      hasIn(path10) {
+        if (Collection.isEmptyPath(path10))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path8) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path10) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3607,13 +3607,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path8, value) {
-        if (Collection.isEmptyPath(path8)) {
+      setIn(path10, value) {
+        if (Collection.isEmptyPath(path10)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path8), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path10), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path8, value);
+          this.contents.setIn(path10, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit2.BREAK = BREAK;
     visit2.SKIP = SKIP;
     visit2.REMOVE = REMOVE;
-    visit2.itemAtPath = (cst, path8) => {
+    visit2.itemAtPath = (cst, path10) => {
       let item = cst;
-      for (const [field, index] of path8) {
+      for (const [field, index] of path10) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit2.parentCollection = (cst, path8) => {
-      const parent = visit2.itemAtPath(cst, path8.slice(0, -1));
-      const field = path8[path8.length - 1][0];
+    visit2.parentCollection = (cst, path10) => {
+      const parent = visit2.itemAtPath(cst, path10.slice(0, -1));
+      const field = path10[path10.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path8, item, visitor) {
-      let ctrl = visitor(item, path8);
+    function _visit(path10, item, visitor) {
+      let ctrl = visitor(item, path10);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path8.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path10.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path8);
+            ctrl = ctrl(item, path10);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path8) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path10) : ctrl;
     }
     exports.visit = visit2;
   }
@@ -10595,8 +10595,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path8) {
-      let input2 = path8;
+    function removeDotSegments(path10) {
+      let input2 = path10;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -10670,11 +10670,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path8) {
-      if (path8 === "" || path8[0] === "/") {
-        return removeDotSegments(path8);
+    function removeDotSegmentsRelative(path10) {
+      if (path10 === "" || path10[0] === "/") {
+        return removeDotSegments(path10);
       }
-      const segments = path8.split("/");
+      const segments = path10.split("/");
       const last = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -11037,8 +11037,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path8 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path8 && path8 !== "/" ? path8 : void 0;
+        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -14589,8 +14589,7 @@ var require_dist2 = __commonJS({
 });
 
 // src/cli.ts
-import fs5 from "node:fs";
-import path7 from "node:path";
+import path9 from "node:path";
 import readline from "node:readline/promises";
 
 // src/hooks.ts
@@ -15426,7 +15425,7 @@ function reviewAndSync(store, agent, id, input2) {
 
 // src/summary.ts
 function statusText(store, agent) {
-  if (!store.initialized) return `shift: not initialized in ${store.root} (first write creates .shift/).`;
+  if (!store.initialized) return `shift: not set up in ${store.root} yet. Run /shift:init (or the shift_init tool) to set it up; any first write also creates .shift/.`;
   const pending = store.pendingFor(agent);
   const unread = store.unreadFor(agent);
   const locks = store.locks();
@@ -16008,8 +16007,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path8, errorMaps, issueData } = params;
-  const fullPath = [...path8, ...issueData.path || []];
+  const { data, path: path10, errorMaps, issueData } = params;
+  const fullPath = [...path10, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -16124,11 +16123,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path8, key) {
+  constructor(parent, value, path10, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path8;
+    this._path = path10;
     this._key = key;
   }
   get path() {
@@ -20084,10 +20083,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path8) {
-  if (!path8)
+function getElementAtPath(obj, path10) {
+  if (!path10)
     return obj;
-  return path8.reduce((acc, key) => acc?.[key], obj);
+  return path10.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -20427,11 +20426,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path8, issues) {
+function prefixIssues(path10, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path8);
+    iss.path.unshift(path10);
     return iss;
   });
 }
@@ -20893,16 +20892,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path8 = []) => {
+  const processError = (error63, path10 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path10, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else {
-        const fullpath = [...path8, ...issue2.path];
+        const fullpath = [...path10, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -20941,17 +20940,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path8 = []) => {
+  const processError = (error63, path10 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path10, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else {
-        const fullpath = [...path8, ...issue2.path];
+        const fullpath = [...path10, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -20990,8 +20989,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path8 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path8) {
+  const path10 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path10) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -36542,11 +36541,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path8) {
-  if (path8.length === 0) {
+function getDotPath(path10) {
+  if (path10.length === 0) {
     return "object root";
   }
-  return path8.reduce((acc, seg, index) => {
+  return path10.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -38773,13 +38772,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path8 = ref.slice(1).split("/").filter(Boolean);
-  if (path8.length === 0) {
+  const path10 = ref.slice(1).split("/").filter(Boolean);
+  if (path10.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path8[0] === defsKey) {
-    const key = path8[1] === void 0 ? void 0 : decodeJSONPointerSegment(path8[1]);
+  if (path10[0] === defsKey) {
+    const key = path10[1] === void 0 ? void 0 : decodeJSONPointerSegment(path10[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -45091,8 +45090,180 @@ ${r.output}
   }).join("\n");
 }
 
+// src/snippet.ts
+import fs4 from "node:fs";
+import path6 from "node:path";
+var SNIPPET = `<!-- shift:begin -->
+## Multi-agent protocol (shift)
+
+Several AI agents work in this project. Coordinate through the \`shift\` MCP tools:
+
+1. **Start of session:** call \`shift_status\`. Read \`shift_inbox\` if it shows messages.
+2. **Taking over work:** \`shift_handover_ack\` the pending handover. Run \`shift_verify\` for claims
+   that have a command, verify the rest yourself (run the tests, read the diff), and record it all with
+   \`shift_review\`. Do not trust claims unchecked.
+3. **Parallel work:** \`shift_claim\` files/directories before editing them; never edit paths another
+   agent has claimed (check with \`shift_check\`). \`shift_handover_create\` releases your locks.
+4. **Tasks:** find work with \`shift_task_list\` (scope \`ready\`) and \`shift_task_take\`; split big work
+   with \`shift_task_add\`; keep status current with \`shift_task_update\` (done / blocked + note / todo).
+5. **Decisions and hazards:** \`shift_note\` with kind \`decision\` or \`warning\`. Ask another agent with
+   kind \`question\` and \`to\`.
+6. **Before you stop:** \`shift_handover_create\` (list the task ids in \`tasks\`). One claim per finished item, each with evidence
+   (test command + result, commit, file:line) and, when a plain shell command proves it, a \`cmd\`.
+   Include what is not done, next steps and risks.
+7. **Housekeeping:** when \`shift_status\` says old items can be folded, run \`shift_compact\`, write the
+   updated summary and save it with \`shift_compact_commit\`.
+<!-- shift:end -->
+`;
+function appendSnippet(file2) {
+  const existing = fs4.existsSync(file2) ? fs4.readFileSync(file2, "utf8") : "";
+  if (existing.includes("<!-- shift:begin -->")) return `${file2} already has the shift block.`;
+  fs4.mkdirSync(path6.dirname(file2), { recursive: true });
+  fs4.writeFileSync(file2, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
+  return `Added the shift block to ${file2}.`;
+}
+function instructionFiles(root, files) {
+  const chosen = files?.length ? files : ["AGENTS.md", ...fs4.existsSync(path6.join(root, "GEMINI.md")) ? ["GEMINI.md"] : []];
+  return chosen.map((f) => {
+    const abs = path6.resolve(root, f);
+    if (path6.relative(root, abs).startsWith("..")) throw new Error(`shift: "${f}" is outside the project`);
+    return abs;
+  });
+}
+
+// src/dashboard.ts
+import { spawn as spawn2 } from "node:child_process";
+import path7 from "node:path";
+var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var time3 = (iso) => iso ? `<time datetime="${esc2(iso)}">${esc2(iso.replace("T", " ").slice(0, 16))}</time>` : "";
+var pill = (s) => `<span class="pill ${esc2(s)}">${esc2(s)}</span>`;
+function handoverCard(h, reviews) {
+  const claims = h.done.map((c, i) => {
+    const latest = h.reviews.map((id) => reviews.get(id)).filter(Boolean).at(-1);
+    const v = latest?.verdicts.find((x) => x.claim === i);
+    return `<li>${v ? pill(v.verdict) : ""} ${esc2(c.text)}${c.evidence ? `<div class="sub">evidence: ${esc2(c.evidence)}</div>` : ""}${c.cmd ? `<div class="sub"><code>${esc2(c.cmd)}</code></div>` : ""}${v?.note ? `<div class="sub note">${esc2(v.note)}</div>` : ""}</li>`;
+  }).join("");
+  const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map((i) => `<li>${esc2(i)}</li>`).join("")}</ul>` : "";
+  const g = h.git;
+  return `<details class="card">
+  <summary>${pill(h.status)} <b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b> \xB7 ${esc2(h.goal.split("\n")[0])} <span class="muted">${time3(h.created)} \xB7 ${h.done.length} claim(s)</span></summary>
+  <div class="body">
+    <p class="muted">${esc2(h.id)}${g?.branch ? ` \xB7 branch <code>${esc2(g.branch)}</code>` : ""}${g?.head ? ` \xB7 <code>${esc2(g.head.slice(0, 10))}</code>` : ""}${h.acked_by ? ` \xB7 acked by ${esc2(h.acked_by)}` : ""}</p>
+    <p>${esc2(h.goal)}</p>
+    ${h.done.length ? `<h4>Claims</h4><ol start="0">${claims}</ol>` : ""}
+    ${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Files", h.files)}${list2("Tasks", h.tasks ?? [])}
+  </div>
+</details>`;
+}
+function taskColumn(status, tasks, all) {
+  const items = tasks.map((t) => {
+    const waits = unmetDeps(t, all);
+    return `<li class="task"><b>${esc2(t.title)}</b><div class="sub">${esc2(t.id)}${t.owner ? ` \xB7 @${esc2(t.owner)}` : ""}${waits.length ? ` \xB7 waits on ${waits.length}` : ""}</div></li>`;
+  }).join("");
+  return `<div class="col"><h3>${pill(status)} <span class="muted">${tasks.length}</span></h3><ul>${items}</ul></div>`;
+}
+function renderDashboard(store, opts = {}) {
+  const handovers = store.readAll("handovers").reverse();
+  const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
+  const tasks = listTasks(store);
+  const locks = store.locks();
+  const active = store.activeAgents();
+  const stats = agentStats(store);
+  const events = store.events(40).reverse();
+  const summary = store.summary();
+  const notes = store.listNotes({ limit: 20 }).reverse();
+  const open2 = handovers.filter((h) => h.status === "open" || h.status === "acked").length;
+  const disputed = handovers.filter((h) => h.status === "disputed").length;
+  const statuses = ["todo", "doing", "blocked", "done"];
+  const tiles = [
+    ["open handovers", open2],
+    ["disputed", disputed],
+    ["tasks in progress", tasks.filter((t) => t.status === "doing").length],
+    ["locks", locks.length],
+    ["active agents", active.length]
+  ].map(([k, v]) => `<div class="tile"><div class="num">${v}</div><div class="muted">${k}</div></div>`).join("");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${opts.refreshSeconds ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
+<title>shift \xB7 ${esc2(store.root.split(/[\\/]/).pop())}</title>
+<style>
+:root { --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --card:#fff; --line:#e7e5e4; --code:#f5f5f4;
+  --open:#2563eb; --acked:#7c3aed; --verified:#16a34a; --partial:#d97706; --disputed:#dc2626;
+  --todo:#64748b; --doing:#2563eb; --blocked:#dc2626; --done:#16a34a; --dropped:#a8a29e; --confirmed:#16a34a; --unverified:#d97706; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --card:#1c1917; --line:#292524; --code:#292524; } }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+main { max-width:1200px; margin:0 auto; padding:24px; }
+header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
+h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:28px 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+h3 { font-size:14px; margin:0 0 8px; } h4 { margin:12px 0 4px; font-size:13px; }
+.muted, .sub { color:var(--muted); } .sub { font-size:12px; }
+code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:12px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-top:16px; }
+.tile, .card, .col, table, .summary { background:var(--card); border:1px solid var(--line); border-radius:10px; }
+.tile { padding:14px 16px; } .num { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
+.card { margin-bottom:8px; } .card summary { padding:10px 14px; cursor:pointer; } .card .body { padding:0 16px 12px; border-top:1px solid var(--line); }
+.pill { display:inline-block; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; color:#fff; background:var(--muted); vertical-align:1px; }
+${["open", "acked", "verified", "partial", "disputed", "todo", "doing", "blocked", "done", "dropped", "confirmed", "unverified"].map((s) => `.pill.${s} { background:var(--${s}); }`).join("\n")}
+.board { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; } .col { padding:12px; } .col ul { list-style:none; margin:0; padding:0; }
+.task { padding:8px 0; border-top:1px solid var(--line); } .task:first-child { border-top:0; }
+table { width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; } th, td { text-align:left; padding:8px 12px; border-top:1px solid var(--line); }
+th { border-top:0; color:var(--muted); font-weight:500; font-size:12px; } td.n { font-variant-numeric:tabular-nums; text-align:right; } th.n { text-align:right; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .summary { padding:12px 16px; white-space:pre-wrap; }
+ul.events { list-style:none; padding:0; margin:0; } ul.events li { padding:4px 0; border-top:1px solid var(--line); font-size:13px; }
+.note { color:var(--disputed); }
+@media (max-width: 800px) { .board, .grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body><main>
+<header><div><h1>shift \xB7 ${esc2(store.root.split(/[\\/]/).pop())}</h1><div class="sub">${esc2(store.root)}</div></div><span class="muted">generated ${time3((/* @__PURE__ */ new Date()).toISOString())} UTC${opts.refreshSeconds ? ` \xB7 refreshes every ${opts.refreshSeconds}s` : ""}</span></header>
+<div class="tiles">${tiles}</div>
+${summary ? `<h2>Project summary</h2><div class="summary">${esc2(summary.text)}</div>` : ""}
+<h2>Handovers</h2>
+${handovers.length ? handovers.map((h) => handoverCard(h, reviews)).join("\n") : `<p class="muted">No handovers yet.</p>`}
+<h2>Tasks</h2>
+<div class="board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>
+<div class="grid2">
+<div><h2>Agents</h2>
+<table><tr><th>agent</th><th class="n">handovers</th><th class="n">confirmed</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>
+${stats.map((s) => {
+    const seen = store.presence()[s.agent]?.last_seen;
+    return `<tr><td>${esc2(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.confirmed}</td><td class="n">${s.disputed}</td><td class="n">${s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%"}</td><td>${time3(seen)}</td></tr>`;
+  }).join("")}
+</table>
+<h2>Locks</h2>
+${locks.length ? `<table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map((l) => `<tr><td><code>${esc2(l.path)}</code></td><td>${esc2(l.agent)}${l.auto ? ` <span class="muted">auto</span>` : ""}</td><td>${esc2(l.reason)}</td><td>${time3(l.expires)}</td></tr>`).join("")}</table>` : `<p class="muted">No locks.</p>`}
+<h2>Notes</h2>
+${notes.length ? `<ul class="events">${notes.map((n) => `<li>${pill(n.kind)} <b>${esc2(n.author)}</b>${n.to ? ` \u2192 ${esc2(n.to)}` : ""}: ${esc2(n.text.split("\n")[0])} <span class="muted">${time3(n.created)}</span></li>`).join("")}</ul>` : `<p class="muted">No notes.</p>`}
+</div>
+<div><h2>Activity</h2>
+<ul class="events">${events.map((e) => `<li><span class="muted">${time3(e.ts)}</span> <b>${esc2(e.agent)}</b> ${esc2(e.type)} ${esc2(e.summary)}</li>`).join("")}</ul>
+</div>
+</div>
+</main></body></html>
+`;
+}
+function writeDashboard(store, opts = {}) {
+  const out = path7.resolve(opts.out ?? path7.join(store.dir, "dashboard.html"));
+  writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds }));
+  return out;
+}
+function openFile(file2) {
+  const [cmd, args] = process.platform === "darwin" ? ["open", [file2]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", file2]] : ["xdg-open", [file2]];
+  try {
+    const child = spawn2(cmd, args, { detached: true, stdio: "ignore" });
+    child.on("error", () => {
+    });
+    child.unref();
+  } catch {
+  }
+}
+
 // src/mcp.ts
-var VERSION = "0.1.0";
+var VERSION = true ? "0.2.0" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -45114,6 +45285,36 @@ function createServer(store, agentOverride) {
     }
     return fn(args);
   });
+  server.registerTool(
+    "shift_init",
+    {
+      description: "Set up shift in this project: create .shift/ and add the protocol block to the instruction files other agents read (default AGENTS.md, plus GEMINI.md if present). Safe to run again. Only run it when the user asks to set up shift.",
+      inputSchema: {
+        instruction_files: external_exports.array(external_exports.string()).optional().describe("Files to add the protocol block to, relative to the project root, e.g. ['AGENTS.md', 'GEMINI.md', '.cursor/rules/shift.mdc']. Pass [] for none.")
+      }
+    },
+    g(({ instruction_files }) => {
+      const fresh = !store.initialized;
+      store.init();
+      const files = instruction_files && instruction_files.length === 0 ? [] : instructionFiles(store.root, instruction_files);
+      const lines = files.map((f) => appendSnippet(f));
+      store.touch(agent(), 0);
+      return [`${fresh ? "Created" : "Already had"} ${store.dir}.`, ...lines, "Config: .shift/config.yml"].join("\n");
+    })
+  );
+  server.registerTool(
+    "shift_dashboard",
+    {
+      description: "Write the HTML dashboard (.shift/dashboard.html: handovers, tasks, agents, locks, activity) and optionally open it in the browser.",
+      inputSchema: { open: external_exports.boolean().optional().describe("Open it with the default browser (default true).") }
+    },
+    g(({ open: open2 }) => {
+      if (!store.initialized) throw new Error("shift: not set up in this project yet; run shift_init first");
+      const out = writeDashboard(store);
+      if (open2 !== false) openFile(out);
+      return `Dashboard: ${out}`;
+    })
+  );
   server.registerTool(
     "shift_status",
     {
@@ -45450,153 +45651,12 @@ async function runMcp() {
   await server.connect(new StdioServerTransport());
 }
 
-// src/snippet.ts
-var SNIPPET = `<!-- shift:begin -->
-## Multi-agent protocol (shift)
-
-Several AI agents work in this project. Coordinate through the \`shift\` MCP tools:
-
-1. **Start of session:** call \`shift_status\`. Read \`shift_inbox\` if it shows messages.
-2. **Taking over work:** \`shift_handover_ack\` the pending handover. Run \`shift_verify\` for claims
-   that have a command, verify the rest yourself (run the tests, read the diff), and record it all with
-   \`shift_review\`. Do not trust claims unchecked.
-3. **Parallel work:** \`shift_claim\` files/directories before editing them; never edit paths another
-   agent has claimed (check with \`shift_check\`). \`shift_handover_create\` releases your locks.
-4. **Tasks:** find work with \`shift_task_list\` (scope \`ready\`) and \`shift_task_take\`; split big work
-   with \`shift_task_add\`; keep status current with \`shift_task_update\` (done / blocked + note / todo).
-5. **Decisions and hazards:** \`shift_note\` with kind \`decision\` or \`warning\`. Ask another agent with
-   kind \`question\` and \`to\`.
-6. **Before you stop:** \`shift_handover_create\` (list the task ids in \`tasks\`). One claim per finished item, each with evidence
-   (test command + result, commit, file:line) and, when a plain shell command proves it, a \`cmd\`.
-   Include what is not done, next steps and risks.
-7. **Housekeeping:** when \`shift_status\` says old items can be folded, run \`shift_compact\`, write the
-   updated summary and save it with \`shift_compact_commit\`.
-<!-- shift:end -->
-`;
-
-// src/cli.ts
-import { spawn as spawn2 } from "node:child_process";
-
-// src/dashboard.ts
-var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-var time3 = (iso) => iso ? `<time datetime="${esc2(iso)}">${esc2(iso.replace("T", " ").slice(0, 16))}</time>` : "";
-var pill = (s) => `<span class="pill ${esc2(s)}">${esc2(s)}</span>`;
-function handoverCard(h, reviews) {
-  const claims = h.done.map((c, i) => {
-    const latest = h.reviews.map((id) => reviews.get(id)).filter(Boolean).at(-1);
-    const v = latest?.verdicts.find((x) => x.claim === i);
-    return `<li>${v ? pill(v.verdict) : ""} ${esc2(c.text)}${c.evidence ? `<div class="sub">evidence: ${esc2(c.evidence)}</div>` : ""}${c.cmd ? `<div class="sub"><code>${esc2(c.cmd)}</code></div>` : ""}${v?.note ? `<div class="sub note">${esc2(v.note)}</div>` : ""}</li>`;
-  }).join("");
-  const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map((i) => `<li>${esc2(i)}</li>`).join("")}</ul>` : "";
-  const g = h.git;
-  return `<details class="card">
-  <summary>${pill(h.status)} <b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b> \xB7 ${esc2(h.goal.split("\n")[0])} <span class="muted">${time3(h.created)} \xB7 ${h.done.length} claim(s)</span></summary>
-  <div class="body">
-    <p class="muted">${esc2(h.id)}${g?.branch ? ` \xB7 branch <code>${esc2(g.branch)}</code>` : ""}${g?.head ? ` \xB7 <code>${esc2(g.head.slice(0, 10))}</code>` : ""}${h.acked_by ? ` \xB7 acked by ${esc2(h.acked_by)}` : ""}</p>
-    <p>${esc2(h.goal)}</p>
-    ${h.done.length ? `<h4>Claims</h4><ol start="0">${claims}</ol>` : ""}
-    ${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Files", h.files)}${list2("Tasks", h.tasks ?? [])}
-  </div>
-</details>`;
-}
-function taskColumn(status, tasks, all) {
-  const items = tasks.map((t) => {
-    const waits = unmetDeps(t, all);
-    return `<li class="task"><b>${esc2(t.title)}</b><div class="sub">${esc2(t.id)}${t.owner ? ` \xB7 @${esc2(t.owner)}` : ""}${waits.length ? ` \xB7 waits on ${waits.length}` : ""}</div></li>`;
-  }).join("");
-  return `<div class="col"><h3>${pill(status)} <span class="muted">${tasks.length}</span></h3><ul>${items}</ul></div>`;
-}
-function renderDashboard(store, opts = {}) {
-  const handovers = store.readAll("handovers").reverse();
-  const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
-  const tasks = listTasks(store);
-  const locks = store.locks();
-  const active = store.activeAgents();
-  const stats = agentStats(store);
-  const events = store.events(40).reverse();
-  const summary = store.summary();
-  const notes = store.listNotes({ limit: 20 }).reverse();
-  const open2 = handovers.filter((h) => h.status === "open" || h.status === "acked").length;
-  const disputed = handovers.filter((h) => h.status === "disputed").length;
-  const statuses = ["todo", "doing", "blocked", "done"];
-  const tiles = [
-    ["open handovers", open2],
-    ["disputed", disputed],
-    ["tasks in progress", tasks.filter((t) => t.status === "doing").length],
-    ["locks", locks.length],
-    ["active agents", active.length]
-  ].map(([k, v]) => `<div class="tile"><div class="num">${v}</div><div class="muted">${k}</div></div>`).join("");
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-${opts.refreshSeconds ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
-<title>shift \xB7 ${esc2(store.root.split(/[\\/]/).pop())}</title>
-<style>
-:root { --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --card:#fff; --line:#e7e5e4; --code:#f5f5f4;
-  --open:#2563eb; --acked:#7c3aed; --verified:#16a34a; --partial:#d97706; --disputed:#dc2626;
-  --todo:#64748b; --doing:#2563eb; --blocked:#dc2626; --done:#16a34a; --dropped:#a8a29e; --confirmed:#16a34a; --unverified:#d97706; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --card:#1c1917; --line:#292524; --code:#292524; } }
-* { box-sizing: border-box; }
-body { margin:0; font:14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-main { max-width:1200px; margin:0 auto; padding:24px; }
-header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
-h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:28px 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-h3 { font-size:14px; margin:0 0 8px; } h4 { margin:12px 0 4px; font-size:13px; }
-.muted, .sub { color:var(--muted); } .sub { font-size:12px; }
-code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:12px; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-top:16px; }
-.tile, .card, .col, table, .summary { background:var(--card); border:1px solid var(--line); border-radius:10px; }
-.tile { padding:14px 16px; } .num { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
-.card { margin-bottom:8px; } .card summary { padding:10px 14px; cursor:pointer; } .card .body { padding:0 16px 12px; border-top:1px solid var(--line); }
-.pill { display:inline-block; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; color:#fff; background:var(--muted); vertical-align:1px; }
-${["open", "acked", "verified", "partial", "disputed", "todo", "doing", "blocked", "done", "dropped", "confirmed", "unverified"].map((s) => `.pill.${s} { background:var(--${s}); }`).join("\n")}
-.board { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; } .col { padding:12px; } .col ul { list-style:none; margin:0; padding:0; }
-.task { padding:8px 0; border-top:1px solid var(--line); } .task:first-child { border-top:0; }
-table { width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; } th, td { text-align:left; padding:8px 12px; border-top:1px solid var(--line); }
-th { border-top:0; color:var(--muted); font-weight:500; font-size:12px; } td.n { font-variant-numeric:tabular-nums; text-align:right; } th.n { text-align:right; }
-.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .summary { padding:12px 16px; white-space:pre-wrap; }
-ul.events { list-style:none; padding:0; margin:0; } ul.events li { padding:4px 0; border-top:1px solid var(--line); font-size:13px; }
-.note { color:var(--disputed); }
-@media (max-width: 800px) { .board, .grid2 { grid-template-columns:1fr; } }
-</style>
-</head>
-<body><main>
-<header><div><h1>shift \xB7 ${esc2(store.root.split(/[\\/]/).pop())}</h1><div class="sub">${esc2(store.root)}</div></div><span class="muted">generated ${time3((/* @__PURE__ */ new Date()).toISOString())} UTC${opts.refreshSeconds ? ` \xB7 refreshes every ${opts.refreshSeconds}s` : ""}</span></header>
-<div class="tiles">${tiles}</div>
-${summary ? `<h2>Project summary</h2><div class="summary">${esc2(summary.text)}</div>` : ""}
-<h2>Handovers</h2>
-${handovers.length ? handovers.map((h) => handoverCard(h, reviews)).join("\n") : `<p class="muted">No handovers yet.</p>`}
-<h2>Tasks</h2>
-<div class="board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>
-<div class="grid2">
-<div><h2>Agents</h2>
-<table><tr><th>agent</th><th class="n">handovers</th><th class="n">confirmed</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>
-${stats.map((s) => {
-    const seen = store.presence()[s.agent]?.last_seen;
-    return `<tr><td>${esc2(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.confirmed}</td><td class="n">${s.disputed}</td><td class="n">${s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%"}</td><td>${time3(seen)}</td></tr>`;
-  }).join("")}
-</table>
-<h2>Locks</h2>
-${locks.length ? `<table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map((l) => `<tr><td><code>${esc2(l.path)}</code></td><td>${esc2(l.agent)}${l.auto ? ` <span class="muted">auto</span>` : ""}</td><td>${esc2(l.reason)}</td><td>${time3(l.expires)}</td></tr>`).join("")}</table>` : `<p class="muted">No locks.</p>`}
-<h2>Notes</h2>
-${notes.length ? `<ul class="events">${notes.map((n) => `<li>${pill(n.kind)} <b>${esc2(n.author)}</b>${n.to ? ` \u2192 ${esc2(n.to)}` : ""}: ${esc2(n.text.split("\n")[0])} <span class="muted">${time3(n.created)}</span></li>`).join("")}</ul>` : `<p class="muted">No notes.</p>`}
-</div>
-<div><h2>Activity</h2>
-<ul class="events">${events.map((e) => `<li><span class="muted">${time3(e.ts)}</span> <b>${esc2(e.agent)}</b> ${esc2(e.type)} ${esc2(e.summary)}</li>`).join("")}</ul>
-</div>
-</div>
-</main></body></html>
-`;
-}
-
 // src/worktree.ts
-import fs4 from "node:fs";
-import path6 from "node:path";
+import fs5 from "node:fs";
+import path8 from "node:path";
 function worktreeBase(store) {
-  const pattern = store.config().worktree_dir.replace(/\{repo\}/g, path6.basename(store.root));
-  return path6.resolve(store.root, pattern);
+  const pattern = store.config().worktree_dir.replace(/\{repo\}/g, path8.basename(store.root));
+  return path8.resolve(store.root, pattern);
 }
 var NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 function listWorktrees(store) {
@@ -45613,10 +45673,10 @@ function listWorktrees(store) {
 }
 function addWorktree(store, agent, name, base) {
   if (!NAME.test(name)) throw new Error(`shift: invalid worktree name "${name}" (letters, digits, . _ -)`);
-  const dir = path6.join(worktreeBase(store), name);
-  if (fs4.existsSync(dir)) throw new Error(`shift: ${dir} already exists`);
+  const dir = path8.join(worktreeBase(store), name);
+  if (fs5.existsSync(dir)) throw new Error(`shift: ${dir} already exists`);
   const branch = `shift/${name}`;
-  fs4.mkdirSync(path6.dirname(dir), { recursive: true });
+  fs5.mkdirSync(path8.dirname(dir), { recursive: true });
   runGit(store.root, ["worktree", "add", "-b", branch, dir, ...base ? [base] : []]);
   store.init();
   store.log(agent, "worktree.add", `${name} on ${branch}`);
@@ -45624,7 +45684,7 @@ function addWorktree(store, agent, name, base) {
 }
 function removeWorktree(store, agent, name, force = false) {
   if (!NAME.test(name)) throw new Error(`shift: invalid worktree name "${name}"`);
-  const dir = path6.join(worktreeBase(store), name);
+  const dir = path8.join(worktreeBase(store), name);
   runGit(store.root, ["worktree", "remove", ...force ? ["--force"] : [], dir]);
   store.log(agent, "worktree.remove", name);
   return dir;
@@ -45660,12 +45720,6 @@ function flag(args, name) {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : void 0;
 }
-function appendSnippet(file2) {
-  const existing = fs5.existsSync(file2) ? fs5.readFileSync(file2, "utf8") : "";
-  if (existing.includes("<!-- shift:begin -->")) return `${file2} already has the shift block.`;
-  fs5.writeFileSync(file2, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
-  return `Added the shift block to ${file2}.`;
-}
 async function main(argv) {
   const [cmd, ...rest] = argv;
   switch (cmd) {
@@ -45678,7 +45732,7 @@ async function main(argv) {
       store.init();
       console.log(`Initialized ${store.dir}`);
       const md = flag(rest, "--agents-md");
-      if (md) console.log(appendSnippet(path7.resolve(store.root, md)));
+      if (md) console.log(appendSnippet(path9.resolve(store.root, md)));
       return 0;
     }
     case "status":
@@ -45730,7 +45784,7 @@ Start an agent there, for example:
       if (sub === "list" || sub === void 0) {
         const base = worktreeBase(store);
         for (const w of listWorktrees(store))
-          console.log(`${w.main ? "main " : w.path.startsWith(base + path7.sep) ? "shift" : "other"}  ${w.branch ?? "(detached)"}  ${w.path}`);
+          console.log(`${w.main ? "main " : w.path.startsWith(base + path9.sep) ? "shift" : "other"}  ${w.branch ?? "(detached)"}  ${w.path}`);
         return 0;
       }
       throw new Error("usage: shiftctl worktree add NAME [--base REF] | list | remove NAME [--force]");
@@ -45738,16 +45792,12 @@ Start an agent there, for example:
     case "ui": {
       const store = openStore();
       if (!store.initialized) throw new Error(`shift: no .shift/ in ${store.root}; run shiftctl init`);
-      const out = path7.resolve(flag(rest, "--out") ?? path7.join(store.dir, "dashboard.html"));
       const wi = rest.indexOf("--watch");
       const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
-      const render = () => writeAtomic(out, renderDashboard(store, { refreshSeconds: watch || void 0 }));
-      render();
+      const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || void 0 });
+      const out = render();
       console.log(`Wrote ${out}`);
-      if (rest.includes("--open")) {
-        const [cmd2, args] = process.platform === "darwin" ? ["open", [out]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", out]] : ["xdg-open", [out]];
-        spawn2(cmd2, args, { detached: true, stdio: "ignore" }).unref();
-      }
+      if (rest.includes("--open")) openFile(out);
       if (!watch) return 0;
       console.log(`Regenerating every ${watch}s; Ctrl+C to stop.`);
       setInterval(() => {

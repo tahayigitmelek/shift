@@ -6,12 +6,10 @@ import { hooksConfig } from "./hooksconfig.js";
 import { agentStats, renderStats } from "./stats.js";
 import { resolveAgent } from "./identity.js";
 import { runMcp } from "./mcp.js";
-import { SNIPPET } from "./snippet.js";
+import { appendSnippet, SNIPPET } from "./snippet.js";
 import { openStore } from "./store.js";
-import { spawn } from "node:child_process";
-import { renderDashboard } from "./dashboard.js";
+import { openFile, writeDashboard } from "./dashboard.js";
 import { renderNote } from "./render.js";
-import { writeAtomic } from "./fsutil.js";
 import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./worktree.js";
 import { statusText } from "./summary.js";
 import { renderChecks, runChecks, verdictsFrom } from "./verify.js";
@@ -46,13 +44,6 @@ Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
-}
-
-function appendSnippet(file: string): string {
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  if (existing.includes("<!-- shift:begin -->")) return `${file} already has the shift block.`;
-  fs.writeFileSync(file, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
-  return `Added the shift block to ${file}.`;
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -123,17 +114,12 @@ async function main(argv: string[]): Promise<number> {
     case "ui": {
       const store = openStore();
       if (!store.initialized) throw new Error(`shift: no .shift/ in ${store.root}; run shiftctl init`);
-      const out = path.resolve(flag(rest, "--out") ?? path.join(store.dir, "dashboard.html"));
       const wi = rest.indexOf("--watch");
       const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
-      const render = () => writeAtomic(out, renderDashboard(store, { refreshSeconds: watch || undefined }));
-      render();
+      const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || undefined });
+      const out = render();
       console.log(`Wrote ${out}`);
-      if (rest.includes("--open")) {
-        const [cmd, args] =
-          process.platform === "darwin" ? ["open", [out]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", out]] : ["xdg-open", [out]];
-        spawn(cmd, args as string[], { detached: true, stdio: "ignore" }).unref();
-      }
+      if (rest.includes("--open")) openFile(out);
       if (!watch) return 0;
       console.log(`Regenerating every ${watch}s; Ctrl+C to stop.`);
       setInterval(() => {

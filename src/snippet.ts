@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 /** Instructions block for agents without a plugin system (AGENTS.md, GEMINI.md, .cursor/rules). */
 export const SNIPPET = `<!-- shift:begin -->
 ## Multi-agent protocol (shift)
@@ -21,3 +24,25 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
    updated summary and save it with \`shift_compact_commit\`.
 <!-- shift:end -->
 `;
+
+/** Append the protocol block to `file` once. Returns what happened. */
+export function appendSnippet(file: string): string {
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (existing.includes("<!-- shift:begin -->")) return `${file} already has the shift block.`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
+  return `Added the shift block to ${file}.`;
+}
+
+/**
+ * Instruction files to add the block to: the given ones, else AGENTS.md (read by Codex, Cursor and
+ * others) plus GEMINI.md when it already exists. Paths must stay inside the project.
+ */
+export function instructionFiles(root: string, files?: string[]): string[] {
+  const chosen = files?.length ? files : ["AGENTS.md", ...(fs.existsSync(path.join(root, "GEMINI.md")) ? ["GEMINI.md"] : [])];
+  return chosen.map((f) => {
+    const abs = path.resolve(root, f);
+    if (path.relative(root, abs).startsWith("..")) throw new Error(`shift: "${f}" is outside the project`);
+    return abs;
+  });
+}

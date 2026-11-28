@@ -1,3 +1,6 @@
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { writeAtomic } from "./fsutil.js";
 import { agentStats } from "./stats.js";
 import type { Store } from "./store.js";
 import { listTasks, unmetDeps } from "./tasks.js";
@@ -154,4 +157,24 @@ ${
 </div>
 </main></body></html>
 `;
+}
+
+/** Write the dashboard (default .shift/dashboard.html) and return its path. */
+export function writeDashboard(store: Store, opts: { out?: string; refreshSeconds?: number } = {}): string {
+  const out = path.resolve(opts.out ?? path.join(store.dir, "dashboard.html"));
+  writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds }));
+  return out;
+}
+
+/** Open a file with the desktop's default app. Best effort, never throws. */
+export function openFile(file: string): void {
+  const [cmd, args] =
+    process.platform === "darwin" ? ["open", [file]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", file]] : ["xdg-open", [file]];
+  try {
+    const child = spawn(cmd, args as string[], { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // no desktop: the caller still prints the path
+  }
 }

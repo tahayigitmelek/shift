@@ -4,7 +4,7 @@ import { listTasks, readyTasks, taskLine } from "./tasks.js";
 
 /** Plain-text overview for `agent`: what is waiting for it and what others are doing. */
 export function statusText(store: Store, agent: string): string {
-  if (!store.initialized) return `shift: not initialized in ${store.root} (first write creates .shift/).`;
+  if (!store.initialized) return `shift: not set up in ${store.root} yet. Run /shift:init (or the shift_init tool) to set it up; any first write also creates .shift/.`;
   const pending = store.pendingFor(agent);
   const unread = store.unreadFor(agent);
   const locks = store.locks();
