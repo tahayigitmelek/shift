@@ -387,12 +387,12 @@ var require_directives = __commonJS({
        * Given a fully resolved tag, returns its printable string form,
        * taking into account current tag prefixes and defaults.
        */
-      tagString(tag) {
+      tagString(tag2) {
         for (const [handle, prefix] of Object.entries(this.tags)) {
-          if (tag.startsWith(prefix))
-            return handle + escapeTagName(tag.substring(prefix.length));
+          if (tag2.startsWith(prefix))
+            return handle + escapeTagName(tag2.substring(prefix.length));
         }
-        return tag[0] === "!" ? tag : `!<${tag}>`;
+        return tag2[0] === "!" ? tag2 : `!<${tag2}>`;
       }
       toString(doc) {
         const lines = this.yaml.explicit ? [`%YAML ${this.yaml.version || "1.2"}`] : [];
@@ -1371,7 +1371,7 @@ ${indent}${start}${value}${end}`;
       const str = value.replace(/\n+/g, `$&
 ${indent}`);
       if (actualString) {
-        const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
+        const test = (tag2) => tag2.default && tag2.tag !== "tag:yaml.org,2002:str" && tag2.test?.test(str);
         const { compat, tags } = ctx.doc.schema;
         if (tags.some(test) || compat?.some(test))
           return quotedString(value, ctx);
@@ -1501,9 +1501,9 @@ var require_stringify = __commonJS({
         anchors$1.add(anchor2);
         props.push(`&${anchor2}`);
       }
-      const tag = node2.tag ?? (tagObj.default ? null : tagObj.tag);
-      if (tag)
-        props.push(doc.directives.tagString(tag));
+      const tag2 = node2.tag ?? (tagObj.default ? null : tagObj.tag);
+      if (tag2)
+        props.push(doc.directives.tagString(tag2));
       return props.join(" ");
     }
     function stringify(item, ctx, onComment, onChompKeep) {
@@ -1711,7 +1711,7 @@ var require_merge = __commonJS({
       }),
       stringify: () => MERGE_KEY
     };
-    var isMergeKey = (ctx, key) => (merge2.identify(key) || identity.isScalar(key) && (!key.type || key.type === Scalar.Scalar.PLAIN) && merge2.identify(key.value)) && ctx?.doc.schema.tags.some((tag) => tag.tag === merge2.tag && tag.default);
+    var isMergeKey = (ctx, key) => (merge2.identify(key) || identity.isScalar(key) && (!key.type || key.type === Scalar.Scalar.PLAIN) && merge2.identify(key.value)) && ctx?.doc.schema.tags.some((tag2) => tag2.tag === merge2.tag && tag2.default);
     function addMergeToJSMap(ctx, map2, value) {
       const source = resolveAliasValue(ctx, value);
       if (identity.isSeq(source))
@@ -2378,14 +2378,14 @@ var require_bool = __commonJS({
 var require_stringifyNumber = __commonJS({
   "node_modules/yaml/dist/stringify/stringifyNumber.js"(exports) {
     "use strict";
-    function stringifyNumber({ format, minFractionDigits, tag, value }) {
+    function stringifyNumber({ format, minFractionDigits, tag: tag2, value }) {
       if (typeof value === "bigint")
         return String(value);
       const num = typeof value === "number" ? value : Number(value);
       if (!isFinite(num))
         return isNaN(num) ? ".nan" : num < 0 ? "-.inf" : ".inf";
       let n = Object.is(value, -0) ? "-0" : JSON.stringify(value);
-      if (!format && minFractionDigits && (!tag || tag === "tag:yaml.org,2002:float") && /^-?\d/.test(n) && !n.includes("e")) {
+      if (!format && minFractionDigits && (!tag2 || tag2 === "tag:yaml.org,2002:float") && /^-?\d/.test(n) && !n.includes("e")) {
         let i = n.indexOf(".");
         if (i < 0) {
           i = n.length;
@@ -3260,17 +3260,17 @@ var require_tags = __commonJS({
         }
       }
       if (Array.isArray(customTags)) {
-        for (const tag of customTags)
-          tags = tags.concat(tag);
+        for (const tag2 of customTags)
+          tags = tags.concat(tag2);
       } else if (typeof customTags === "function") {
         tags = customTags(tags.slice());
       }
       if (addMergeTag)
         tags = tags.concat(merge2.merge);
-      return tags.reduce((tags2, tag) => {
-        const tagObj = typeof tag === "string" ? tagsByName[tag] : tag;
+      return tags.reduce((tags2, tag2) => {
+        const tagObj = typeof tag2 === "string" ? tagsByName[tag2] : tag2;
         if (!tagObj) {
-          const tagName = JSON.stringify(tag);
+          const tagName = JSON.stringify(tag2);
           const keys = Object.keys(tagsByName).map((key) => JSON.stringify(key)).join(", ");
           throw new Error(`Unknown custom tag ${tagName}; use one of ${keys}`);
         }
@@ -3510,7 +3510,7 @@ var require_Document = __commonJS({
           options = replacer;
           replacer = void 0;
         }
-        const { aliasDuplicateObjects, anchorPrefix, flow, keepUndefined, onTagObj, tag } = options ?? {};
+        const { aliasDuplicateObjects, anchorPrefix, flow, keepUndefined, onTagObj, tag: tag2 } = options ?? {};
         const { onAnchor, setAnchors, sourceObjects } = anchors.createNodeAnchors(
           this,
           // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
@@ -3525,7 +3525,7 @@ var require_Document = __commonJS({
           schema: this.schema,
           sourceObjects
         };
-        const node2 = createNode.createNode(value, tag, ctx);
+        const node2 = createNode.createNode(value, tag2, ctx);
         if (flow && identity.isCollection(node2))
           node2.flow = true;
         setAnchors();
@@ -3784,7 +3784,7 @@ var require_resolve_props = __commonJS({
       let reqSpace = false;
       let tab = null;
       let anchor2 = null;
-      let tag = null;
+      let tag2 = null;
       let newlineAfterProp = null;
       let comma = null;
       let found = null;
@@ -3830,7 +3830,7 @@ var require_resolve_props = __commonJS({
               commentSep += token.source;
             atNewline = true;
             hasNewline = true;
-            if (anchor2 || tag)
+            if (anchor2 || tag2)
               newlineAfterProp = token;
             hasSpace = true;
             break;
@@ -3846,9 +3846,9 @@ var require_resolve_props = __commonJS({
             reqSpace = true;
             break;
           case "tag": {
-            if (tag)
+            if (tag2)
               onError(token, "MULTIPLE_TAGS", "A node can have at most one tag");
-            tag = token;
+            tag2 = token;
             start ?? (start = token.offset);
             atNewline = false;
             hasSpace = false;
@@ -3856,7 +3856,7 @@ var require_resolve_props = __commonJS({
             break;
           }
           case indicator:
-            if (anchor2 || tag)
+            if (anchor2 || tag2)
               onError(token, "BAD_PROP_ORDER", `Anchors and tags must be after the ${token.source} indicator`);
             if (found)
               onError(token, "UNEXPECTED_TOKEN", `Unexpected ${token.source} in ${flow ?? "collection"}`);
@@ -3894,7 +3894,7 @@ var require_resolve_props = __commonJS({
         comment,
         hasNewline,
         anchor: anchor2,
-        tag,
+        tag: tag2,
         newlineAfterProp,
         end,
         start: start ?? end
@@ -3991,8 +3991,8 @@ var require_resolve_block_map = __commonJS({
     var utilFlowIndentCheck = require_util_flow_indent_check();
     var utilMapIncludes = require_util_map_includes();
     var startColMsg = "All mapping items must start at the same column";
-    function resolveBlockMap({ composeNode, composeEmptyNode }, ctx, bm, onError, tag) {
-      const NodeClass = tag?.nodeClass ?? YAMLMap.YAMLMap;
+    function resolveBlockMap({ composeNode, composeEmptyNode }, ctx, bm, onError, tag2) {
+      const NodeClass = tag2?.nodeClass ?? YAMLMap.YAMLMap;
       const map2 = new NodeClass(ctx.schema);
       if (ctx.atRoot)
         ctx.atRoot = false;
@@ -4095,8 +4095,8 @@ var require_resolve_block_seq = __commonJS({
     var YAMLSeq = require_YAMLSeq();
     var resolveProps = require_resolve_props();
     var utilFlowIndentCheck = require_util_flow_indent_check();
-    function resolveBlockSeq({ composeNode, composeEmptyNode }, ctx, bs, onError, tag) {
-      const NodeClass = tag?.nodeClass ?? YAMLSeq.YAMLSeq;
+    function resolveBlockSeq({ composeNode, composeEmptyNode }, ctx, bs, onError, tag2) {
+      const NodeClass = tag2?.nodeClass ?? YAMLSeq.YAMLSeq;
       const seq = new NodeClass(ctx.schema);
       if (ctx.atRoot)
         ctx.atRoot = false;
@@ -4196,10 +4196,10 @@ var require_resolve_flow_collection = __commonJS({
     var utilMapIncludes = require_util_map_includes();
     var blockMsg = "Block collections are not allowed within flow collections";
     var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
-    function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
+    function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag2) {
       const isMap = fc.start.source === "{";
       const fcName = isMap ? "flow map" : "flow sequence";
-      const NodeClass = tag?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const NodeClass = tag2?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
       const coll = new NodeClass(ctx.schema);
       coll.flow = true;
       const atRoot = ctx.atRoot;
@@ -4387,8 +4387,8 @@ var require_compose_collection = __commonJS({
     var resolveBlockMap = require_resolve_block_map();
     var resolveBlockSeq = require_resolve_block_seq();
     var resolveFlowCollection = require_resolve_flow_collection();
-    function resolveCollection(CN, ctx, token, onError, tagName, tag) {
-      const coll = token.type === "block-map" ? resolveBlockMap.resolveBlockMap(CN, ctx, token, onError, tag) : token.type === "block-seq" ? resolveBlockSeq.resolveBlockSeq(CN, ctx, token, onError, tag) : resolveFlowCollection.resolveFlowCollection(CN, ctx, token, onError, tag);
+    function resolveCollection(CN, ctx, token, onError, tagName, tag2) {
+      const coll = token.type === "block-map" ? resolveBlockMap.resolveBlockMap(CN, ctx, token, onError, tag2) : token.type === "block-seq" ? resolveBlockSeq.resolveBlockSeq(CN, ctx, token, onError, tag2) : resolveFlowCollection.resolveFlowCollection(CN, ctx, token, onError, tag2);
       const Coll = coll.constructor;
       if (tagName === "!" || tagName === Coll.tagName) {
         coll.tag = Coll.tagName;
@@ -4413,12 +4413,12 @@ var require_compose_collection = __commonJS({
       if (!tagToken || !tagName || tagName === "!" || tagName === YAMLMap.YAMLMap.tagName && expType === "map" || tagName === YAMLSeq.YAMLSeq.tagName && expType === "seq") {
         return resolveCollection(CN, ctx, token, onError, tagName);
       }
-      let tag = ctx.schema.tags.find((t) => t.tag === tagName && t.collection === expType);
-      if (!tag) {
+      let tag2 = ctx.schema.tags.find((t) => t.tag === tagName && t.collection === expType);
+      if (!tag2) {
         const kt = ctx.schema.knownTags[tagName];
         if (kt?.collection === expType) {
           ctx.schema.tags.push(Object.assign({}, kt, { default: false }));
-          tag = kt;
+          tag2 = kt;
         } else {
           if (kt) {
             onError(tagToken, "BAD_COLLECTION_TYPE", `${kt.tag} used for ${expType} collection, but expects ${kt.collection ?? "scalar"}`, true);
@@ -4428,13 +4428,13 @@ var require_compose_collection = __commonJS({
           return resolveCollection(CN, ctx, token, onError, tagName);
         }
       }
-      const coll = resolveCollection(CN, ctx, token, onError, tagName, tag);
-      const res = tag.resolve?.(coll, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg), ctx.options) ?? coll;
+      const coll = resolveCollection(CN, ctx, token, onError, tagName, tag2);
+      const res = tag2.resolve?.(coll, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg), ctx.options) ?? coll;
       const node2 = identity.isNode(res) ? res : new Scalar.Scalar(res);
       node2.range = coll.range;
       node2.tag = tagName;
-      if (tag?.format)
-        node2.format = tag.format;
+      if (tag2?.format)
+        node2.format = tag2.format;
       return node2;
     }
     exports.composeCollection = composeCollection;
@@ -4856,18 +4856,18 @@ var require_compose_scalar = __commonJS({
     function composeScalar(ctx, token, tagToken, onError) {
       const { value, type, comment, range } = token.type === "block-scalar" ? resolveBlockScalar.resolveBlockScalar(ctx, token, onError) : resolveFlowScalar.resolveFlowScalar(token, ctx.options.strict, onError);
       const tagName = tagToken ? ctx.directives.tagName(tagToken.source, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg)) : null;
-      let tag;
+      let tag2;
       if (ctx.options.stringKeys && ctx.atKey) {
-        tag = ctx.schema[identity.SCALAR];
+        tag2 = ctx.schema[identity.SCALAR];
       } else if (tagName)
-        tag = findScalarTagByName(ctx.schema, value, tagName, tagToken, onError);
+        tag2 = findScalarTagByName(ctx.schema, value, tagName, tagToken, onError);
       else if (token.type === "scalar")
-        tag = findScalarTagByTest(ctx, value, token, onError);
+        tag2 = findScalarTagByTest(ctx, value, token, onError);
       else
-        tag = ctx.schema[identity.SCALAR];
+        tag2 = ctx.schema[identity.SCALAR];
       let scalar;
       try {
-        const res = tag.resolve(value, (msg) => onError(tagToken ?? token, "TAG_RESOLVE_FAILED", msg), ctx.options);
+        const res = tag2.resolve(value, (msg) => onError(tagToken ?? token, "TAG_RESOLVE_FAILED", msg), ctx.options);
         scalar = identity.isScalar(res) ? res : new Scalar.Scalar(res);
       } catch (error62) {
         const msg = error62 instanceof Error ? error62.message : String(error62);
@@ -4880,8 +4880,8 @@ var require_compose_scalar = __commonJS({
         scalar.type = type;
       if (tagName)
         scalar.tag = tagName;
-      if (tag.format)
-        scalar.format = tag.format;
+      if (tag2.format)
+        scalar.format = tag2.format;
       if (comment)
         scalar.comment = comment;
       return scalar;
@@ -4890,17 +4890,17 @@ var require_compose_scalar = __commonJS({
       if (tagName === "!")
         return schema[identity.SCALAR];
       const matchWithTest = [];
-      for (const tag of schema.tags) {
-        if (!tag.collection && tag.tag === tagName) {
-          if (tag.default && tag.test)
-            matchWithTest.push(tag);
+      for (const tag2 of schema.tags) {
+        if (!tag2.collection && tag2.tag === tagName) {
+          if (tag2.default && tag2.test)
+            matchWithTest.push(tag2);
           else
-            return tag;
+            return tag2;
         }
       }
-      for (const tag of matchWithTest)
-        if (tag.test?.test(value))
-          return tag;
+      for (const tag2 of matchWithTest)
+        if (tag2.test?.test(value))
+          return tag2;
       const kt = schema.knownTags[tagName];
       if (kt && !kt.collection) {
         schema.tags.push(Object.assign({}, kt, { default: false, test: void 0 }));
@@ -4910,17 +4910,17 @@ var require_compose_scalar = __commonJS({
       return schema[identity.SCALAR];
     }
     function findScalarTagByTest({ atKey, directives, schema }, value, token, onError) {
-      const tag = schema.tags.find((tag2) => (tag2.default === true || atKey && tag2.default === "key") && tag2.test?.test(value)) || schema[identity.SCALAR];
+      const tag2 = schema.tags.find((tag3) => (tag3.default === true || atKey && tag3.default === "key") && tag3.test?.test(value)) || schema[identity.SCALAR];
       if (schema.compat) {
-        const compat = schema.compat.find((tag2) => tag2.default && tag2.test?.test(value)) ?? schema[identity.SCALAR];
-        if (tag.tag !== compat.tag) {
-          const ts = directives.tagString(tag.tag);
+        const compat = schema.compat.find((tag3) => tag3.default && tag3.test?.test(value)) ?? schema[identity.SCALAR];
+        if (tag2.tag !== compat.tag) {
+          const ts = directives.tagString(tag2.tag);
           const cs = directives.tagString(compat.tag);
           const msg = `Value may be parsed as either ${ts} or ${cs}`;
           onError(token, "TAG_RESOLVE_FAILED", msg, true);
         }
       }
-      return tag;
+      return tag2;
     }
     exports.composeScalar = composeScalar;
   }
@@ -4969,20 +4969,20 @@ var require_compose_node = __commonJS({
     var CN = { composeNode, composeEmptyNode };
     function composeNode(ctx, token, props, onError) {
       const atKey = ctx.atKey;
-      const { spaceBefore, comment, anchor: anchor2, tag } = props;
+      const { spaceBefore, comment, anchor: anchor2, tag: tag2 } = props;
       let node2;
       let isSrcToken = true;
       switch (token.type) {
         case "alias":
           node2 = composeAlias(ctx, token, onError);
-          if (anchor2 || tag)
+          if (anchor2 || tag2)
             onError(token, "ALIAS_PROPS", "An alias node must not specify any properties");
           break;
         case "scalar":
         case "single-quoted-scalar":
         case "double-quoted-scalar":
         case "block-scalar":
-          node2 = composeScalar.composeScalar(ctx, token, tag, onError);
+          node2 = composeScalar.composeScalar(ctx, token, tag2, onError);
           if (anchor2)
             node2.anchor = anchor2.source.substring(1);
           break;
@@ -5009,7 +5009,7 @@ var require_compose_node = __commonJS({
         onError(anchor2, "BAD_ALIAS", "Anchor cannot be an empty string");
       if (atKey && ctx.options.stringKeys && (!identity.isScalar(node2) || typeof node2.value !== "string" || node2.tag && node2.tag !== "tag:yaml.org,2002:str")) {
         const msg = "With stringKeys, all keys must be strings";
-        onError(tag ?? token, "NON_STRING_KEY", msg);
+        onError(tag2 ?? token, "NON_STRING_KEY", msg);
       }
       if (spaceBefore)
         node2.spaceBefore = true;
@@ -5023,14 +5023,14 @@ var require_compose_node = __commonJS({
         node2.srcToken = token;
       return node2;
     }
-    function composeEmptyNode(ctx, offset, before, pos, { spaceBefore, comment, anchor: anchor2, tag, end }, onError) {
+    function composeEmptyNode(ctx, offset, before, pos, { spaceBefore, comment, anchor: anchor2, tag: tag2, end }, onError) {
       const token = {
         type: "scalar",
         offset: utilEmptyScalarPosition.emptyScalarPosition(offset, before, pos),
         indent: -1,
         source: ""
       };
-      const node2 = composeScalar.composeScalar(ctx, token, tag, onError);
+      const node2 = composeScalar.composeScalar(ctx, token, tag2, onError);
       if (anchor2) {
         node2.anchor = anchor2.source.substring(1);
         if (node2.anchor === "")
@@ -13951,7 +13951,7 @@ var require_discriminator = __commonJS({
     var util_1 = require_util();
     var error62 = {
       message: ({ params: { discrError, tagName } }) => discrError === types_1.DiscrError.Tag ? `tag "${tagName}" must be string` : `value of tag "${tagName}" must be in oneOf`,
-      params: ({ params: { discrError, tag, tagName } }) => (0, codegen_1._)`{error: ${discrError}, tag: ${tagName}, tagValue: ${tag}}`
+      params: ({ params: { discrError, tag: tag2, tagName } }) => (0, codegen_1._)`{error: ${discrError}, tag: ${tagName}, tagValue: ${tag2}}`
     };
     var def = {
       keyword: "discriminator",
@@ -13972,18 +13972,18 @@ var require_discriminator = __commonJS({
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
         const valid = gen.let("valid", false);
-        const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
-        gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
+        const tag2 = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
+        gen.if((0, codegen_1._)`typeof ${tag2} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag: tag2, tagName }));
         cxt.ok(valid);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
-            gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
+            gen.elseIf((0, codegen_1._)`${tag2} === ${tagValue}`);
             gen.assign(valid, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
-          cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
+          cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag: tag2, tagName });
           gen.endIf();
         }
         function applyTagSchema(schemaProp) {
@@ -45134,116 +45134,430 @@ function instructionFiles(root, files) {
 // src/dashboard.ts
 import { spawn as spawn2 } from "node:child_process";
 import path7 from "node:path";
+
+// src/pixel.ts
+function pixelSvg(bitmap, opts = {}) {
+  const w = Math.max(...bitmap.map((r) => r.length));
+  const h = bitmap.length;
+  const rects = [];
+  bitmap.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (row[x] !== "#") {
+        x++;
+        continue;
+      }
+      let end = x;
+      while (row[end] === "#") end++;
+      rects.push(`<rect x="${x}" y="${y}" width="${end - x}" height="1"/>`);
+      x = end;
+    }
+  });
+  const size = opts.size ?? 16;
+  const label = opts.title ? `role="img" aria-label="${opts.title}"` : `aria-hidden="true"`;
+  return `<svg class="px ${opts.className ?? ""}" viewBox="0 0 ${w} ${h}" width="${size * w / h}" height="${size}" shape-rendering="crispEdges" fill="currentColor" ${label}>${rects.join("")}</svg>`;
+}
+var GLYPHS = {
+  S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+  H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+  I: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
+  F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+  T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."]
+};
+function wordmark(text2 = "SHIFT") {
+  const glyphs = [...text2].map((c) => GLYPHS[c] ?? GLYPHS.I);
+  return Array.from({ length: 7 }, (_, y) => glyphs.map((g) => g[y]).join("."));
+}
+var MARK = ["####....", "####....", "####....", "########", "########", "....####", "....####", "....####"];
+var ICONS = {
+  handover: ["..#.....", ".##.....", "########", ".##.....", "..#..#..", ".....##.", "########", ".....##."],
+  alert: ["...##...", "...##...", "..####..", "..#..#..", ".##..##.", ".#....#.", "##.##.##", "########"],
+  task: ["########", "#......#", "#.....##", "#....#.#", "##..#..#", "#.##...#", "#..#...#", "########"],
+  lock: ["..####..", ".#....#.", ".#....#.", "########", "#......#", "#..##..#", "#..##..#", "########"],
+  agent: ["...##...", "########", "#......#", "#.#..#.#", "#......#", "#.####.#", "#......#", "########"],
+  note: ["######..", "#....##.", "#.##..##", "#......#", "#.####.#", "#......#", "#.###..#", "########"],
+  activity: ["........", "....#...", "...#.#..", "#.#...#.", ".#.....#", "........", "........", "........"],
+  summary: ["########", "#......#", "#.####.#", "#......#", "#.####.#", "#......#", "#.##...#", "########"],
+  gear: ["...##...", ".#.##.#.", "..####..", "###..###", "###..###", "..####..", ".#.##.#.", "...##..."],
+  empty: ["##.##.##", "#......#", "........", "#......#", "#......#", "........", "#......#", "##.##.##"],
+  terminal: ["########", "#......#", "#.#....#", "#..#...#", "#.#....#", "#...##.#", "#......#", "########"],
+  search: [".####...", "#....#..", "#....#..", "#....#..", ".####...", ".....#..", "......#.", ".......#"],
+  copy: ["#####...", "#...#...", "#.######", "#.#....#", "###....#", "..#....#", "..#....#", "..######"]
+};
+var icon = (name, size = 16, title) => pixelSvg(ICONS[name], { size, title });
+
+// src/dashboard.ts
 var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-var time3 = (iso) => iso ? `<time datetime="${esc2(iso)}">${esc2(iso.replace("T", " ").slice(0, 16))}</time>` : "";
-var pill = (s) => `<span class="pill ${esc2(s)}">${esc2(s)}</span>`;
+var time3 = (iso) => iso ? `<time datetime="${esc2(iso)}">${esc2(iso.replace("T", " ").slice(0, 16))}</time>` : "\u2013";
+var TONE = {
+  open: "active",
+  acked: "active",
+  doing: "active",
+  question: "active",
+  verified: "done",
+  done: "done",
+  confirmed: "done",
+  decision: "done",
+  disputed: "error",
+  blocked: "error",
+  warning: "error"
+};
+var tag = (label, tone = TONE[label] ?? "idle") => `<span class="tag ${tone}">${esc2(label)}</span>`;
+function emptyState(text2, hint, attrs = "") {
+  return `<div class="empty"${attrs}>${icon("empty", 24)}<p>${esc2(text2)}</p>${hint ? `<p class="dim">${hint}</p>` : ""}</div>`;
+}
+function sectionHead(id, title, ico, count, extra = "") {
+  return `<div class="head"><h2 id="${id}">${icon(ico, 14)}<span>${esc2(title)}</span>${count === void 0 ? "" : `<span class="count">${count}</span>`}</h2>${extra}</div>`;
+}
 function handoverCard(h, reviews) {
+  const latest = h.reviews.map((id) => reviews.get(id)).filter((r) => !!r).at(-1);
   const claims = h.done.map((c, i) => {
-    const latest = h.reviews.map((id) => reviews.get(id)).filter(Boolean).at(-1);
     const v = latest?.verdicts.find((x) => x.claim === i);
-    return `<li>${v ? pill(v.verdict) : ""} ${esc2(c.text)}${c.evidence ? `<div class="sub">evidence: ${esc2(c.evidence)}</div>` : ""}${c.cmd ? `<div class="sub"><code>${esc2(c.cmd)}</code></div>` : ""}${v?.note ? `<div class="sub note">${esc2(v.note)}</div>` : ""}</li>`;
+    return `<li><span class="idx">${i}</span><div>${v ? tag(v.verdict) + " " : ""}${esc2(c.text)}${c.evidence ? `<div class="dim">evidence: ${esc2(c.evidence)}</div>` : ""}${c.cmd ? `<div><code>$ ${esc2(c.cmd)}</code></div>` : ""}${v?.note ? `<div class="err-text">${esc2(v.note)}</div>` : ""}</div></li>`;
   }).join("");
-  const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map((i) => `<li>${esc2(i)}</li>`).join("")}</ul>` : "";
+  const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul class="plain">${items.map((i) => `<li>${esc2(i)}</li>`).join("")}</ul>` : "";
   const g = h.git;
-  return `<details class="card">
-  <summary>${pill(h.status)} <b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b> \xB7 ${esc2(h.goal.split("\n")[0])} <span class="muted">${time3(h.created)} \xB7 ${h.done.length} claim(s)</span></summary>
-  <div class="body">
-    <p class="muted">${esc2(h.id)}${g?.branch ? ` \xB7 branch <code>${esc2(g.branch)}</code>` : ""}${g?.head ? ` \xB7 <code>${esc2(g.head.slice(0, 10))}</code>` : ""}${h.acked_by ? ` \xB7 acked by ${esc2(h.acked_by)}` : ""}</p>
-    <p>${esc2(h.goal)}</p>
-    ${h.done.length ? `<h4>Claims</h4><ol start="0">${claims}</ol>` : ""}
-    ${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Files", h.files)}${list2("Tasks", h.tasks ?? [])}
-  </div>
+  const meta3 = [
+    esc2(h.id),
+    g?.branch ? `branch <code>${esc2(g.branch)}</code>` : "",
+    g?.head ? `<code>${esc2(g.head.slice(0, 8))}</code>` : "",
+    h.acked_by ? `acked by ${esc2(h.acked_by)}` : ""
+  ].filter(Boolean).join(" \xB7 ");
+  const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c) => c.text), ...h.tasks ?? []].join(" ").toLowerCase();
+  return `<details class="card ho" data-status="${esc2(h.status)}" data-text="${esc2(search)}">
+<summary><span class="row">${tag(h.status)}<span class="who"><b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b></span><span class="goal">${esc2(
+    h.goal.split("\n")[0]
+  )}</span></span><span class="dim nowrap">${time3(h.created)} \xB7 ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
+<div class="body">
+<p class="dim">${meta3}</p>
+${h.goal.includes("\n") ? `<p>${esc2(h.goal)}</p>` : ""}
+${h.done.length ? `<h4>Claims</h4><ol class="claims">${claims}</ol>` : ""}
+${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Verification", h.verification)}${list2(
+    "Files",
+    h.files
+  )}${list2("Commits", g?.commits ?? [])}${list2("Tasks", h.tasks ?? [])}
+${latest ? `<h4>Review</h4><p>${tag(latest.result)} by ${esc2(latest.reviewer)} \xB7 ${time3(latest.created)}</p>${latest.summary ? `<p class="dim">${esc2(latest.summary)}</p>` : ""}` : ""}
+</div>
 </details>`;
 }
 function taskColumn(status, tasks, all) {
-  const items = tasks.map((t) => {
+  const items = tasks.length ? tasks.map((t) => {
     const waits = unmetDeps(t, all);
-    return `<li class="task"><b>${esc2(t.title)}</b><div class="sub">${esc2(t.id)}${t.owner ? ` \xB7 @${esc2(t.owner)}` : ""}${waits.length ? ` \xB7 waits on ${waits.length}` : ""}</div></li>`;
-  }).join("");
-  return `<div class="col"><h3>${pill(status)} <span class="muted">${tasks.length}</span></h3><ul>${items}</ul></div>`;
+    const meta3 = [t.owner ? `@${esc2(t.owner)}` : "", waits.length ? `waits on ${waits.length}` : ""].filter(Boolean).join(" \xB7 ");
+    return `<li class="task ${TONE[status] ?? "idle"}"><b>${esc2(t.title)}</b><span class="dim">${esc2(t.id)}</span>${meta3 ? `<span class="dim">${meta3}</span>` : ""}</li>`;
+  }).join("") : `<li class="none dim">\u2014</li>`;
+  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul>${items}</ul></div>`;
 }
+var COMMANDS = [
+  ["/shift:init", "terminal", "Set up shift in a project"],
+  ["/shift:plan", "task", "Split work into tasks"],
+  ["/shift:handover", "handover", "Hand work over with claims"],
+  ["/shift:review", "alert", "Verify a pending handover"],
+  ["/shift:tasks", "summary", "Show the task board"],
+  ["/shift:status", "activity", "What is waiting for you"]
+];
+var CSS = `
+:root {
+  --bg:#111318; --surface:#20232A; --line:#34363D; --text:#F4F4F5; --dim:#9699A3; --lime:#D6FF72; --err:#FF6B6B;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --gap: 12px;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); font: 13px/1.55 var(--mono); -webkit-font-smoothing: antialiased; }
+.px { display: inline-block; vertical-align: -2px; flex: none; }
+code { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding: 0 4px; border-radius: 2px; }
+h2, h3, h4 { margin: 0; font-weight: 600; }
+h4 { margin: 14px 0 6px; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+p { margin: 6px 0; }
+.dim { color: var(--dim); }
+.nowrap { white-space: nowrap; }
+.err-text { color: var(--err); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px 48px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { color: var(--lime); }
+.project { color: var(--dim); border-left: 1px solid var(--line); padding-left: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spacer { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); }
+.status .dot { width: 8px; height: 8px; background: var(--dim); }
+.status.live { color: var(--lime); border-color: var(--lime); }
+.status.live .dot { background: var(--lime); animation: blink 1.2s steps(1) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .status.live .dot { animation: none; } * { transition: none !important; } }
+
+section { margin-top: 28px; min-width: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+h2 .px { color: var(--dim); }
+.count { color: var(--dim); font-weight: 400; margin-left: 4px; }
+.grid { display: grid; gap: var(--gap); }
+.stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 20px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tools { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+@media (max-width: 960px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .board { grid-template-columns: 1fr; } .project { display: none; }
+  .wrap, .bar { padding-left: 12px; padding-right: 12px; }
+  .card .body { padding-left: 14px; } .settings summary span { display: none; }
+}
+
+.stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
+.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+.stat .px { color: var(--dim); }
+.stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat.active { border-color: var(--lime); }
+.stat.active .px, .stat.active .num { color: var(--lime); }
+.stat.error .px, .stat.error .num { color: var(--err); }
+.summary { padding: 12px 14px; white-space: pre-wrap; }
+
+.tag { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 2px; font-size: 11px; line-height: 18px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); white-space: nowrap; }
+.tag.active { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+.tag.error { color: var(--err); border-color: var(--err); }
+.tag.done { color: var(--text); border-color: var(--text); }
+
+.card summary, .chip, .tool, button { cursor: pointer; }
+.card, .tool { transition: transform 80ms steps(2), box-shadow 80ms steps(2); }
+.card:hover, .tool:hover { transform: translate(-2px, -2px); box-shadow: 2px 2px 0 var(--line); }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.card summary:focus-visible { outline-offset: -2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+
+.card { margin-bottom: 8px; }
+.card summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; flex-wrap: wrap; }
+.card summary::-webkit-details-marker { display: none; }
+.card summary::before { content: "+"; color: var(--dim); width: 10px; }
+.card[open] summary::before { content: "-"; color: var(--lime); }
+.card[open] { border-color: var(--dim); }
+.card .row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.card .who { white-space: nowrap; }
+.card .goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .body { padding: 4px 14px 14px 34px; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+.claims { list-style: none; padding: 0; margin: 0; }
+.claims li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.claims li:first-child { border-top: 0; }
+.idx { color: var(--dim); min-width: 18px; }
+ul.plain { margin: 0; padding-left: 18px; list-style: square; }
+ul.plain li::marker { color: var(--line); }
+
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.field { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 0 8px; color: var(--dim); }
+.field:focus-within { border-color: var(--lime); color: var(--lime); }
+.field input { background: transparent; border: 0; outline: 0; color: var(--text); font: inherit; padding: 4px 0; width: 170px; max-width: 46vw; }
+.field input::placeholder { color: var(--dim); }
+.chip { background: var(--bg); color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; }
+.chip:hover { color: var(--text); border-color: var(--dim); }
+.chip[aria-pressed="true"] { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+#nomatch { display: none; }
+
+.col { padding: 10px; min-width: 0; }
+.col h3 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.col ul { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 8px 10px; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-left-width: 3px; border-radius: 2px; overflow-wrap: anywhere; }
+.task.active { border-left-color: var(--lime); }
+.task.error { border-left-color: var(--err); }
+.task.done b { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--line); }
+.none { padding: 8px 0; }
+
+.tablebox { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+tr:first-child th { border-top: 0; }
+th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.n { text-align: right; font-variant-numeric: tabular-nums; }
+.on { color: var(--lime); }
+.sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--line); }
+.sq.on { background: var(--lime); }
+
+.feed { list-style: none; margin: 0; padding: 0 12px; }
+.feed li { padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.feed li:first-child { border-top: 0; }
+
+.tool { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 12px; color: var(--text); font: inherit; }
+.tool .px { color: var(--lime); margin-top: 2px; }
+.tool b { display: block; }
+.tool .done-msg { display: none; color: var(--lime); }
+.tool.copied { border-color: var(--lime); }
+.tool.copied .done-msg { display: inline; }
+.tool.copied .hint { display: none; }
+
+.settings { position: relative; }
+.settings summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); cursor: pointer; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary:hover, .settings[open] summary { color: var(--lime); border-color: var(--lime); }
+.settings .panel { position: absolute; right: 0; top: calc(100% + 6px); width: min(340px, 90vw); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; box-shadow: 4px 4px 0 var(--bg); }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); }
+.kv:first-child { border-top: 0; }
+.kv code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 12px; text-align: center; color: var(--dim); }
+.empty p { margin: 0; }
+.empty .px { color: var(--line); margin-bottom: 6px; }
+footer { margin-top: 36px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--dim); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
+`;
+var SCRIPT = `
+(function () {
+  var q = document.getElementById("q"), list = document.getElementById("ho-list"), none = document.getElementById("nomatch");
+  var chips = document.querySelectorAll(".chip"), filter = "all";
+  function apply() {
+    if (!list) return;
+    var term = q ? q.value.trim().toLowerCase() : "", shown = 0;
+    list.querySelectorAll(".ho").forEach(function (el) {
+      var ok = (filter === "all" || el.dataset.status === filter) && (!term || el.dataset.text.indexOf(term) !== -1);
+      el.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (none) none.style.display = shown ? "none" : "flex";
+  }
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      filter = c.dataset.filter;
+      chips.forEach(function (o) { o.setAttribute("aria-pressed", String(o === c)); });
+      apply();
+    });
+  });
+  if (q) q.addEventListener("input", apply);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
+  });
+  document.querySelectorAll(".tool").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var done = function () { b.classList.add("copied"); setTimeout(function () { b.classList.remove("copied"); }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+    });
+  });
+})();
+`;
 function renderDashboard(store, opts = {}) {
   const handovers = store.readAll("handovers").reverse();
   const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
   const tasks = listTasks(store);
   const locks = store.locks();
   const active = store.activeAgents();
+  const presence = store.presence();
   const stats = agentStats(store);
   const events = store.events(40).reverse();
   const summary = store.summary();
   const notes = store.listNotes({ limit: 20 }).reverse();
+  const cfg = store.config();
+  const project = store.root.split(/[\\/]/).pop() ?? store.root;
   const open2 = handovers.filter((h) => h.status === "open" || h.status === "acked").length;
   const disputed = handovers.filter((h) => h.status === "disputed").length;
+  const doing = tasks.filter((t) => t.status === "doing").length;
+  const live = !!opts.refreshSeconds;
   const statuses = ["todo", "doing", "blocked", "done"];
-  const tiles = [
-    ["open handovers", open2],
-    ["disputed", disputed],
-    ["tasks in progress", tasks.filter((t) => t.status === "doing").length],
-    ["locks", locks.length],
-    ["active agents", active.length]
-  ].map(([k, v]) => `<div class="tile"><div class="num">${v}</div><div class="muted">${k}</div></div>`).join("");
+  const stat = (label, value, ico, tone) => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div></div></div>`;
+  const settings = [
+    ["lock_mode", cfg.lock_mode],
+    ["auto_claim", String(cfg.auto_claim)],
+    ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
+    ["notify", String(cfg.notify)],
+    ["remind_handover", String(cfg.remind_handover)],
+    ["worktree_dir", cfg.worktree_dir]
+  ].map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc2(v)}</code></div>`).join("");
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
+  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${stats.map((s) => {
+    const on = active.some((a) => a.agent === s.agent);
+    const rate = s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%";
+    return `<tr><td><span class="sq ${on ? "on" : ""}"></span>${esc2(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="${on ? "on" : "dim"}">${time3(presence[s.agent]?.last_seen)}</td></tr>`;
+  }).join("")}</table></div>`;
+  const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
+    (l) => `<tr><td><code>${esc2(l.path)}</code></td><td>${esc2(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc2(
+      l.reason
+    )}</td><td class="dim">${time3(l.expires)}</td></tr>`
+  ).join("")}</table></div>`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${opts.refreshSeconds ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
-<title>shift \xB7 ${esc2(store.root.split(/[\\/]/).pop())}</title>
-<style>
-:root { --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --card:#fff; --line:#e7e5e4; --code:#f5f5f4;
-  --open:#2563eb; --acked:#7c3aed; --verified:#16a34a; --partial:#d97706; --disputed:#dc2626;
-  --todo:#64748b; --doing:#2563eb; --blocked:#dc2626; --done:#16a34a; --dropped:#a8a29e; --confirmed:#16a34a; --unverified:#d97706; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --card:#1c1917; --line:#292524; --code:#292524; } }
-* { box-sizing: border-box; }
-body { margin:0; font:14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-main { max-width:1200px; margin:0 auto; padding:24px; }
-header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
-h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:28px 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-h3 { font-size:14px; margin:0 0 8px; } h4 { margin:12px 0 4px; font-size:13px; }
-.muted, .sub { color:var(--muted); } .sub { font-size:12px; }
-code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:12px; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-top:16px; }
-.tile, .card, .col, table, .summary { background:var(--card); border:1px solid var(--line); border-radius:10px; }
-.tile { padding:14px 16px; } .num { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
-.card { margin-bottom:8px; } .card summary { padding:10px 14px; cursor:pointer; } .card .body { padding:0 16px 12px; border-top:1px solid var(--line); }
-.pill { display:inline-block; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; color:#fff; background:var(--muted); vertical-align:1px; }
-${["open", "acked", "verified", "partial", "disputed", "todo", "doing", "blocked", "done", "dropped", "confirmed", "unverified"].map((s) => `.pill.${s} { background:var(--${s}); }`).join("\n")}
-.board { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; } .col { padding:12px; } .col ul { list-style:none; margin:0; padding:0; }
-.task { padding:8px 0; border-top:1px solid var(--line); } .task:first-child { border-top:0; }
-table { width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; } th, td { text-align:left; padding:8px 12px; border-top:1px solid var(--line); }
-th { border-top:0; color:var(--muted); font-weight:500; font-size:12px; } td.n { font-variant-numeric:tabular-nums; text-align:right; } th.n { text-align:right; }
-.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .summary { padding:12px 16px; white-space:pre-wrap; }
-ul.events { list-style:none; padding:0; margin:0; } ul.events li { padding:4px 0; border-top:1px solid var(--line); font-size:13px; }
-.note { color:var(--disputed); }
-@media (max-width: 800px) { .board, .grid2 { grid-template-columns:1fr; } }
-</style>
+<meta name="color-scheme" content="dark">
+${live ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
+<title>shift \xB7 ${esc2(project)}</title>
+<style>${CSS}</style>
 </head>
-<body><main>
-<header><div><h1>shift \xB7 ${esc2(store.root.split(/[\\/]/).pop())}</h1><div class="sub">${esc2(store.root)}</div></div><span class="muted">generated ${time3((/* @__PURE__ */ new Date()).toISOString())} UTC${opts.refreshSeconds ? ` \xB7 refreshes every ${opts.refreshSeconds}s` : ""}</span></header>
-<div class="tiles">${tiles}</div>
-${summary ? `<h2>Project summary</h2><div class="summary">${esc2(summary.text)}</div>` : ""}
-<h2>Handovers</h2>
-${handovers.length ? handovers.map((h) => handoverCard(h, reviews)).join("\n") : `<p class="muted">No handovers yet.</p>`}
-<h2>Tasks</h2>
-<div class="board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>
-<div class="grid2">
-<div><h2>Agents</h2>
-<table><tr><th>agent</th><th class="n">handovers</th><th class="n">confirmed</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>
-${stats.map((s) => {
-    const seen = store.presence()[s.agent]?.last_seen;
-    return `<tr><td>${esc2(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.confirmed}</td><td class="n">${s.disputed}</td><td class="n">${s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%"}</td><td>${time3(seen)}</td></tr>`;
-  }).join("")}
-</table>
-<h2>Locks</h2>
-${locks.length ? `<table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map((l) => `<tr><td><code>${esc2(l.path)}</code></td><td>${esc2(l.agent)}${l.auto ? ` <span class="muted">auto</span>` : ""}</td><td>${esc2(l.reason)}</td><td>${time3(l.expires)}</td></tr>`).join("")}</table>` : `<p class="muted">No locks.</p>`}
-<h2>Notes</h2>
-${notes.length ? `<ul class="events">${notes.map((n) => `<li>${pill(n.kind)} <b>${esc2(n.author)}</b>${n.to ? ` \u2192 ${esc2(n.to)}` : ""}: ${esc2(n.text.split("\n")[0])} <span class="muted">${time3(n.created)}</span></li>`).join("")}</ul>` : `<p class="muted">No notes.</p>`}
+<body>
+<header>
+<div class="bar">
+  <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
+  <span class="project" title="${esc2(store.root)}">${esc2(project)}</span>
+  <span class="spacer"></span>
+  <span class="status ${live ? "live" : ""}" role="status"><span class="dot"></span>${live ? `live \xB7 ${opts.refreshSeconds}s` : `snapshot \xB7 ${time3((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span>
+  <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
+    <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
+  </details>
 </div>
-<div><h2>Activity</h2>
-<ul class="events">${events.map((e) => `<li><span class="muted">${time3(e.ts)}</span> <b>${esc2(e.agent)}</b> ${esc2(e.type)} ${esc2(e.summary)}</li>`).join("")}</ul>
+</header>
+<main class="wrap">
+
+<div class="grid stats">
+${stat("open handovers", open2, "handover", "active")}
+${stat("disputed", disputed, "alert", "error")}
+${stat("tasks in progress", doing, "task", "active")}
+${stat("locks", locks.length, "lock", "active")}
+${stat("active agents", active.length, "agent", "active")}
 </div>
+
+${summary ? `<section>${sectionHead("summary", "Project summary", "summary")}<div class="summary">${esc2(summary.text)}</div></section>` : ""}
+
+<section aria-labelledby="handovers">
+${sectionHead(
+    "handovers",
+    "Handovers",
+    "handover",
+    handovers.length,
+    handovers.length ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}</div>` : ""
+  )}
+${handovers.length ? `<div id="ho-list">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", void 0, ' id="nomatch"')}` : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")}
+</section>
+
+<section aria-labelledby="tasks">
+${sectionHead("tasks", "Tasks", "task", tasks.length)}
+${tasks.length ? `<div class="grid board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>` : emptyState("The board is empty.", "Split work into tasks with <code>/shift:plan</code>.")}
+</section>
+
+<div class="grid two">
+<section aria-labelledby="agents">
+${sectionHead("agents", "Agents", "agent", stats.length)}
+${stats.length ? agentsTable : emptyState("No agent activity yet.")}
+</section>
+
+<section aria-labelledby="locks">
+${sectionHead("locks", "Locks", "lock", locks.length)}
+${locks.length ? locksTable : emptyState("No locks.", "Files are locked automatically while an agent edits them.")}
+</section>
+
+<section aria-labelledby="notes">
+${sectionHead("notes", "Notes", "note", notes.length)}
+${notes.length ? `<ul class="feed">${notes.map(
+    (n) => `<li>${tag(n.kind)} <b>${esc2(n.author)}</b>${n.to ? ` \u2192 ${esc2(n.to)}` : ""}: ${esc2(n.text.split("\n")[0])} <span class="dim">${time3(n.created)}</span></li>`
+  ).join("")}</ul>` : emptyState("No notes yet.")}
+</section>
+
+<section aria-labelledby="activity">
+${sectionHead("activity", "Activity", "activity", events.length)}
+${events.length ? `<ul class="feed">${events.map((e) => `<li><span class="dim">${time3(e.ts)}</span> <b>${esc2(e.agent)}</b> <span class="dim">${esc2(e.type)}</span> ${esc2(e.summary)}</li>`).join("")}</ul>` : emptyState("Nothing happened yet.")}
+</section>
 </div>
-</main></body></html>
+
+<section aria-labelledby="commands">
+${sectionHead("commands", "Commands", "terminal")}
+<div class="grid tools">${COMMANDS.map(
+    ([cmd, ico, desc]) => `<button type="button" class="tool" data-copy="${esc2(cmd)}">${icon(ico, 16)}<span><b>${esc2(cmd)}</b><span class="dim hint">${esc2(
+      desc
+    )}</span><span class="done-msg">copied to clipboard</span></span></button>`
+  ).join("")}</div>
+</section>
+
+<footer><span>${pixelSvg(MARK, { size: 10 })} shift</span><span>${esc2(store.root)}</span></footer>
+</main>
+<script>${SCRIPT}</script>
+</body>
+</html>
 `;
 }
 function writeDashboard(store, opts = {}) {

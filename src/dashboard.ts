@@ -1,161 +1,472 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { writeAtomic } from "./fsutil.js";
+import { icon, type IconName, MARK, pixelSvg, wordmark } from "./pixel.js";
 import { agentStats } from "./stats.js";
 import type { Store } from "./store.js";
 import { listTasks, unmetDeps } from "./tasks.js";
 import type { Handover, Review, Task, TaskStatus } from "./types.js";
 
+/*
+ * Shift UI design system (README "Design"): charcoal surfaces, 1px borders, 0-2px radius,
+ * monospace type, pixel-art icons and wordmark, lime (#D6FF72) only for active / primary states,
+ * red only for error states (disputed, blocked, warnings).
+ */
+
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const time = (iso?: string) => (iso ? `<time datetime="${esc(iso)}">${esc(iso.replace("T", " ").slice(0, 16))}</time>` : "");
+const time = (iso?: string) => (iso ? `<time datetime="${esc(iso)}">${esc(iso.replace("T", " ").slice(0, 16))}</time>` : "–");
 
-const pill = (s: string) => `<span class="pill ${esc(s)}">${esc(s)}</span>`;
+type Tone = "active" | "error" | "done" | "idle";
+
+/** Status → visual tone. active = lime, error = red, done = primary text, idle = secondary text. */
+const TONE: Record<string, Tone> = {
+  open: "active",
+  acked: "active",
+  doing: "active",
+  question: "active",
+  verified: "done",
+  done: "done",
+  confirmed: "done",
+  decision: "done",
+  disputed: "error",
+  blocked: "error",
+  warning: "error",
+};
+
+const tag = (label: string, tone: Tone = TONE[label] ?? "idle") => `<span class="tag ${tone}">${esc(label)}</span>`;
+
+function emptyState(text: string, hint?: string, attrs = ""): string {
+  return `<div class="empty"${attrs}>${icon("empty", 24)}<p>${esc(text)}</p>${hint ? `<p class="dim">${hint}</p>` : ""}</div>`;
+}
+
+function sectionHead(id: string, title: string, ico: IconName, count?: number, extra = ""): string {
+  return `<div class="head"><h2 id="${id}">${icon(ico, 14)}<span>${esc(title)}</span>${
+    count === undefined ? "" : `<span class="count">${count}</span>`
+  }</h2>${extra}</div>`;
+}
 
 function handoverCard(h: Handover, reviews: Map<string, Review>): string {
+  const latest = h.reviews.map((id) => reviews.get(id)).filter((r): r is Review => !!r).at(-1);
   const claims = h.done
     .map((c, i) => {
-      const latest = h.reviews.map((id) => reviews.get(id)).filter(Boolean).at(-1);
       const v = latest?.verdicts.find((x) => x.claim === i);
-      return `<li>${v ? pill(v.verdict) : ""} ${esc(c.text)}${c.evidence ? `<div class="sub">evidence: ${esc(c.evidence)}</div>` : ""}${
-        c.cmd ? `<div class="sub"><code>${esc(c.cmd)}</code></div>` : ""
-      }${v?.note ? `<div class="sub note">${esc(v.note)}</div>` : ""}</li>`;
+      return `<li><span class="idx">${i}</span><div>${v ? tag(v.verdict) + " " : ""}${esc(c.text)}${
+        c.evidence ? `<div class="dim">evidence: ${esc(c.evidence)}</div>` : ""
+      }${c.cmd ? `<div><code>$ ${esc(c.cmd)}</code></div>` : ""}${v?.note ? `<div class="err-text">${esc(v.note)}</div>` : ""}</div></li>`;
     })
     .join("");
   const list = (title: string, items: string[]) =>
-    items.length ? `<h4>${title}</h4><ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "";
+    items.length ? `<h4>${title}</h4><ul class="plain">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "";
   const g = h.git;
-  return `<details class="card">
-  <summary>${pill(h.status)} <b>${esc(h.from)}</b> → <b>${esc(h.to)}</b> · ${esc(h.goal.split("\n")[0])} <span class="muted">${time(h.created)} · ${h.done.length} claim(s)</span></summary>
-  <div class="body">
-    <p class="muted">${esc(h.id)}${g?.branch ? ` · branch <code>${esc(g.branch)}</code>` : ""}${g?.head ? ` · <code>${esc(g.head.slice(0, 10))}</code>` : ""}${
-      h.acked_by ? ` · acked by ${esc(h.acked_by)}` : ""
-    }</p>
-    <p>${esc(h.goal)}</p>
-    ${h.done.length ? `<h4>Claims</h4><ol start="0">${claims}</ol>` : ""}
-    ${list("Not done", h.not_done)}${list("Next steps", h.next_steps)}${list("Risks", h.risks)}${list("Files", h.files)}${list("Tasks", h.tasks ?? [])}
-  </div>
+  const meta = [
+    esc(h.id),
+    g?.branch ? `branch <code>${esc(g.branch)}</code>` : "",
+    g?.head ? `<code>${esc(g.head.slice(0, 8))}</code>` : "",
+    h.acked_by ? `acked by ${esc(h.acked_by)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c) => c.text), ...(h.tasks ?? [])].join(" ").toLowerCase();
+  return `<details class="card ho" data-status="${esc(h.status)}" data-text="${esc(search)}">
+<summary><span class="row">${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> → <b>${esc(h.to)}</b></span><span class="goal">${esc(
+    h.goal.split("\n")[0],
+  )}</span></span><span class="dim nowrap">${time(h.created)} · ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
+<div class="body">
+<p class="dim">${meta}</p>
+${h.goal.includes("\n") ? `<p>${esc(h.goal)}</p>` : ""}
+${h.done.length ? `<h4>Claims</h4><ol class="claims">${claims}</ol>` : ""}
+${list("Not done", h.not_done)}${list("Next steps", h.next_steps)}${list("Risks", h.risks)}${list("Verification", h.verification)}${list(
+    "Files",
+    h.files,
+  )}${list("Commits", g?.commits ?? [])}${list("Tasks", h.tasks ?? [])}
+${
+  latest
+    ? `<h4>Review</h4><p>${tag(latest.result)} by ${esc(latest.reviewer)} · ${time(latest.created)}</p>${
+        latest.summary ? `<p class="dim">${esc(latest.summary)}</p>` : ""
+      }`
+    : ""
+}
+</div>
 </details>`;
 }
 
 function taskColumn(status: TaskStatus, tasks: Task[], all: Task[]): string {
-  const items = tasks
-    .map((t) => {
-      const waits = unmetDeps(t, all);
-      return `<li class="task"><b>${esc(t.title)}</b><div class="sub">${esc(t.id)}${t.owner ? ` · @${esc(t.owner)}` : ""}${
-        waits.length ? ` · waits on ${waits.length}` : ""
-      }</div></li>`;
-    })
-    .join("");
-  return `<div class="col"><h3>${pill(status)} <span class="muted">${tasks.length}</span></h3><ul>${items}</ul></div>`;
+  const items = tasks.length
+    ? tasks
+        .map((t) => {
+          const waits = unmetDeps(t, all);
+          const meta = [t.owner ? `@${esc(t.owner)}` : "", waits.length ? `waits on ${waits.length}` : ""].filter(Boolean).join(" · ");
+          return `<li class="task ${TONE[status] ?? "idle"}"><b>${esc(t.title)}</b><span class="dim">${esc(t.id)}</span>${
+            meta ? `<span class="dim">${meta}</span>` : ""
+          }</li>`;
+        })
+        .join("")
+    : `<li class="none dim">—</li>`;
+  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul>${items}</ul></div>`;
 }
 
-/** Self-contained HTML snapshot of the project state. */
+const COMMANDS: Array<[string, IconName, string]> = [
+  ["/shift:init", "terminal", "Set up shift in a project"],
+  ["/shift:plan", "task", "Split work into tasks"],
+  ["/shift:handover", "handover", "Hand work over with claims"],
+  ["/shift:review", "alert", "Verify a pending handover"],
+  ["/shift:tasks", "summary", "Show the task board"],
+  ["/shift:status", "activity", "What is waiting for you"],
+];
+
+const CSS = `
+:root {
+  --bg:#111318; --surface:#20232A; --line:#34363D; --text:#F4F4F5; --dim:#9699A3; --lime:#D6FF72; --err:#FF6B6B;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --gap: 12px;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); font: 13px/1.55 var(--mono); -webkit-font-smoothing: antialiased; }
+.px { display: inline-block; vertical-align: -2px; flex: none; }
+code { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding: 0 4px; border-radius: 2px; }
+h2, h3, h4 { margin: 0; font-weight: 600; }
+h4 { margin: 14px 0 6px; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+p { margin: 6px 0; }
+.dim { color: var(--dim); }
+.nowrap { white-space: nowrap; }
+.err-text { color: var(--err); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px 48px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { color: var(--lime); }
+.project { color: var(--dim); border-left: 1px solid var(--line); padding-left: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spacer { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); }
+.status .dot { width: 8px; height: 8px; background: var(--dim); }
+.status.live { color: var(--lime); border-color: var(--lime); }
+.status.live .dot { background: var(--lime); animation: blink 1.2s steps(1) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .status.live .dot { animation: none; } * { transition: none !important; } }
+
+section { margin-top: 28px; min-width: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+h2 .px { color: var(--dim); }
+.count { color: var(--dim); font-weight: 400; margin-left: 4px; }
+.grid { display: grid; gap: var(--gap); }
+.stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 20px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tools { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+@media (max-width: 960px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .board { grid-template-columns: 1fr; } .project { display: none; }
+  .wrap, .bar { padding-left: 12px; padding-right: 12px; }
+  .card .body { padding-left: 14px; } .settings summary span { display: none; }
+}
+
+.stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
+.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+.stat .px { color: var(--dim); }
+.stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat.active { border-color: var(--lime); }
+.stat.active .px, .stat.active .num { color: var(--lime); }
+.stat.error .px, .stat.error .num { color: var(--err); }
+.summary { padding: 12px 14px; white-space: pre-wrap; }
+
+.tag { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 2px; font-size: 11px; line-height: 18px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); white-space: nowrap; }
+.tag.active { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+.tag.error { color: var(--err); border-color: var(--err); }
+.tag.done { color: var(--text); border-color: var(--text); }
+
+.card summary, .chip, .tool, button { cursor: pointer; }
+.card, .tool { transition: transform 80ms steps(2), box-shadow 80ms steps(2); }
+.card:hover, .tool:hover { transform: translate(-2px, -2px); box-shadow: 2px 2px 0 var(--line); }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.card summary:focus-visible { outline-offset: -2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+
+.card { margin-bottom: 8px; }
+.card summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; flex-wrap: wrap; }
+.card summary::-webkit-details-marker { display: none; }
+.card summary::before { content: "+"; color: var(--dim); width: 10px; }
+.card[open] summary::before { content: "-"; color: var(--lime); }
+.card[open] { border-color: var(--dim); }
+.card .row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.card .who { white-space: nowrap; }
+.card .goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .body { padding: 4px 14px 14px 34px; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+.claims { list-style: none; padding: 0; margin: 0; }
+.claims li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.claims li:first-child { border-top: 0; }
+.idx { color: var(--dim); min-width: 18px; }
+ul.plain { margin: 0; padding-left: 18px; list-style: square; }
+ul.plain li::marker { color: var(--line); }
+
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.field { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 0 8px; color: var(--dim); }
+.field:focus-within { border-color: var(--lime); color: var(--lime); }
+.field input { background: transparent; border: 0; outline: 0; color: var(--text); font: inherit; padding: 4px 0; width: 170px; max-width: 46vw; }
+.field input::placeholder { color: var(--dim); }
+.chip { background: var(--bg); color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; }
+.chip:hover { color: var(--text); border-color: var(--dim); }
+.chip[aria-pressed="true"] { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+#nomatch { display: none; }
+
+.col { padding: 10px; min-width: 0; }
+.col h3 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.col ul { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 8px 10px; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-left-width: 3px; border-radius: 2px; overflow-wrap: anywhere; }
+.task.active { border-left-color: var(--lime); }
+.task.error { border-left-color: var(--err); }
+.task.done b { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--line); }
+.none { padding: 8px 0; }
+
+.tablebox { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+tr:first-child th { border-top: 0; }
+th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.n { text-align: right; font-variant-numeric: tabular-nums; }
+.on { color: var(--lime); }
+.sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--line); }
+.sq.on { background: var(--lime); }
+
+.feed { list-style: none; margin: 0; padding: 0 12px; }
+.feed li { padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.feed li:first-child { border-top: 0; }
+
+.tool { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 12px; color: var(--text); font: inherit; }
+.tool .px { color: var(--lime); margin-top: 2px; }
+.tool b { display: block; }
+.tool .done-msg { display: none; color: var(--lime); }
+.tool.copied { border-color: var(--lime); }
+.tool.copied .done-msg { display: inline; }
+.tool.copied .hint { display: none; }
+
+.settings { position: relative; }
+.settings summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); cursor: pointer; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary:hover, .settings[open] summary { color: var(--lime); border-color: var(--lime); }
+.settings .panel { position: absolute; right: 0; top: calc(100% + 6px); width: min(340px, 90vw); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; box-shadow: 4px 4px 0 var(--bg); }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); }
+.kv:first-child { border-top: 0; }
+.kv code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 12px; text-align: center; color: var(--dim); }
+.empty p { margin: 0; }
+.empty .px { color: var(--line); margin-bottom: 6px; }
+footer { margin-top: 36px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--dim); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
+`;
+
+const SCRIPT = `
+(function () {
+  var q = document.getElementById("q"), list = document.getElementById("ho-list"), none = document.getElementById("nomatch");
+  var chips = document.querySelectorAll(".chip"), filter = "all";
+  function apply() {
+    if (!list) return;
+    var term = q ? q.value.trim().toLowerCase() : "", shown = 0;
+    list.querySelectorAll(".ho").forEach(function (el) {
+      var ok = (filter === "all" || el.dataset.status === filter) && (!term || el.dataset.text.indexOf(term) !== -1);
+      el.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (none) none.style.display = shown ? "none" : "flex";
+  }
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      filter = c.dataset.filter;
+      chips.forEach(function (o) { o.setAttribute("aria-pressed", String(o === c)); });
+      apply();
+    });
+  });
+  if (q) q.addEventListener("input", apply);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
+  });
+  document.querySelectorAll(".tool").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var done = function () { b.classList.add("copied"); setTimeout(function () { b.classList.remove("copied"); }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+    });
+  });
+})();
+`;
+
+/** Self-contained HTML snapshot of the project state, in the Shift pixel UI. */
 export function renderDashboard(store: Store, opts: { refreshSeconds?: number } = {}): string {
   const handovers = store.readAll<Handover>("handovers").reverse();
   const reviews = new Map(store.readAll<Review>("reviews", { archived: true }).map((r) => [r.id, r]));
   const tasks = listTasks(store);
   const locks = store.locks();
   const active = store.activeAgents();
+  const presence = store.presence();
   const stats = agentStats(store);
   const events = store.events(40).reverse();
   const summary = store.summary();
   const notes = store.listNotes({ limit: 20 }).reverse();
+  const cfg = store.config();
+  const project = store.root.split(/[\\/]/).pop() ?? store.root;
   const open = handovers.filter((h) => h.status === "open" || h.status === "acked").length;
   const disputed = handovers.filter((h) => h.status === "disputed").length;
+  const doing = tasks.filter((t) => t.status === "doing").length;
+  const live = !!opts.refreshSeconds;
   const statuses: TaskStatus[] = ["todo", "doing", "blocked", "done"];
 
-  const tiles = [
-    ["open handovers", open],
-    ["disputed", disputed],
-    ["tasks in progress", tasks.filter((t) => t.status === "doing").length],
-    ["locks", locks.length],
-    ["active agents", active.length],
-  ]
-    .map(([k, v]) => `<div class="tile"><div class="num">${v}</div><div class="muted">${k}</div></div>`)
+  const stat = (label: string, value: number, ico: IconName, tone: "active" | "error") =>
+    `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div></div></div>`;
+
+  const settings = (
+    [
+      ["lock_mode", cfg.lock_mode],
+      ["auto_claim", String(cfg.auto_claim)],
+      ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
+      ["notify", String(cfg.notify)],
+      ["remind_handover", String(cfg.remind_handover)],
+      ["worktree_dir", cfg.worktree_dir],
+    ] as const
+  )
+    .map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`)
     .join("");
+
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified"]
+    .map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`)
+    .join("");
+
+  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${stats
+    .map((s) => {
+      const on = active.some((a) => a.agent === s.agent);
+      const rate = s.dispute_rate === undefined ? "–" : Math.round(s.dispute_rate * 100) + "%";
+      return `<tr><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="${
+        on ? "on" : "dim"
+      }">${time(presence[s.agent]?.last_seen)}</td></tr>`;
+    })
+    .join("")}</table></div>`;
+
+  const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks
+    .map(
+      (l) =>
+        `<tr><td><code>${esc(l.path)}</code></td><td>${esc(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
+          l.reason,
+        )}</td><td class="dim">${time(l.expires)}</td></tr>`,
+    )
+    .join("")}</table></div>`;
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${opts.refreshSeconds ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
-<title>shift · ${esc(store.root.split(/[\\/]/).pop())}</title>
-<style>
-:root { --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --card:#fff; --line:#e7e5e4; --code:#f5f5f4;
-  --open:#2563eb; --acked:#7c3aed; --verified:#16a34a; --partial:#d97706; --disputed:#dc2626;
-  --todo:#64748b; --doing:#2563eb; --blocked:#dc2626; --done:#16a34a; --dropped:#a8a29e; --confirmed:#16a34a; --unverified:#d97706; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --card:#1c1917; --line:#292524; --code:#292524; } }
-* { box-sizing: border-box; }
-body { margin:0; font:14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-main { max-width:1200px; margin:0 auto; padding:24px; }
-header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
-h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:28px 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-h3 { font-size:14px; margin:0 0 8px; } h4 { margin:12px 0 4px; font-size:13px; }
-.muted, .sub { color:var(--muted); } .sub { font-size:12px; }
-code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:12px; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-top:16px; }
-.tile, .card, .col, table, .summary { background:var(--card); border:1px solid var(--line); border-radius:10px; }
-.tile { padding:14px 16px; } .num { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
-.card { margin-bottom:8px; } .card summary { padding:10px 14px; cursor:pointer; } .card .body { padding:0 16px 12px; border-top:1px solid var(--line); }
-.pill { display:inline-block; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; color:#fff; background:var(--muted); vertical-align:1px; }
-${["open", "acked", "verified", "partial", "disputed", "todo", "doing", "blocked", "done", "dropped", "confirmed", "unverified"]
-  .map((s) => `.pill.${s} { background:var(--${s}); }`)
-  .join("\n")}
-.board { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; } .col { padding:12px; } .col ul { list-style:none; margin:0; padding:0; }
-.task { padding:8px 0; border-top:1px solid var(--line); } .task:first-child { border-top:0; }
-table { width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; } th, td { text-align:left; padding:8px 12px; border-top:1px solid var(--line); }
-th { border-top:0; color:var(--muted); font-weight:500; font-size:12px; } td.n { font-variant-numeric:tabular-nums; text-align:right; } th.n { text-align:right; }
-.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .summary { padding:12px 16px; white-space:pre-wrap; }
-ul.events { list-style:none; padding:0; margin:0; } ul.events li { padding:4px 0; border-top:1px solid var(--line); font-size:13px; }
-.note { color:var(--disputed); }
-@media (max-width: 800px) { .board, .grid2 { grid-template-columns:1fr; } }
-</style>
+<meta name="color-scheme" content="dark">
+${live ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
+<title>shift · ${esc(project)}</title>
+<style>${CSS}</style>
 </head>
-<body><main>
-<header><div><h1>shift · ${esc(store.root.split(/[\\/]/).pop())}</h1><div class="sub">${esc(store.root)}</div></div><span class="muted">generated ${time(new Date().toISOString())} UTC${
-    opts.refreshSeconds ? ` · refreshes every ${opts.refreshSeconds}s` : ""
-  }</span></header>
-<div class="tiles">${tiles}</div>
-${summary ? `<h2>Project summary</h2><div class="summary">${esc(summary.text)}</div>` : ""}
-<h2>Handovers</h2>
-${handovers.length ? handovers.map((h) => handoverCard(h, reviews)).join("\n") : `<p class="muted">No handovers yet.</p>`}
-<h2>Tasks</h2>
-<div class="board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>
-<div class="grid2">
-<div><h2>Agents</h2>
-<table><tr><th>agent</th><th class="n">handovers</th><th class="n">confirmed</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>
-${stats
-  .map((s) => {
-    const seen = store.presence()[s.agent]?.last_seen;
-    return `<tr><td>${esc(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.confirmed}</td><td class="n">${s.disputed}</td><td class="n">${
-      s.dispute_rate === undefined ? "–" : Math.round(s.dispute_rate * 100) + "%"
-    }</td><td>${time(seen)}</td></tr>`;
-  })
-  .join("")}
-</table>
-<h2>Locks</h2>
+<body>
+<header>
+<div class="bar">
+  <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
+  <span class="project" title="${esc(store.root)}">${esc(project)}</span>
+  <span class="spacer"></span>
+  <span class="status ${live ? "live" : ""}" role="status"><span class="dot"></span>${
+    live ? `live · ${opts.refreshSeconds}s` : `snapshot · ${time(new Date().toISOString())} UTC`
+  }</span>
+  <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
+    <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
+  </details>
+</div>
+</header>
+<main class="wrap">
+
+<div class="grid stats">
+${stat("open handovers", open, "handover", "active")}
+${stat("disputed", disputed, "alert", "error")}
+${stat("tasks in progress", doing, "task", "active")}
+${stat("locks", locks.length, "lock", "active")}
+${stat("active agents", active.length, "agent", "active")}
+</div>
+
+${summary ? `<section>${sectionHead("summary", "Project summary", "summary")}<div class="summary">${esc(summary.text)}</div></section>` : ""}
+
+<section aria-labelledby="handovers">
+${sectionHead(
+  "handovers",
+  "Handovers",
+  "handover",
+  handovers.length,
+  handovers.length
+    ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}</div>`
+    : "",
+)}
 ${
-  locks.length
-    ? `<table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks
-        .map((l) => `<tr><td><code>${esc(l.path)}</code></td><td>${esc(l.agent)}${l.auto ? ` <span class="muted">auto</span>` : ""}</td><td>${esc(l.reason)}</td><td>${time(l.expires)}</td></tr>`)
-        .join("")}</table>`
-    : `<p class="muted">No locks.</p>`
+  handovers.length
+    ? `<div id="ho-list">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", undefined, ' id="nomatch"')}`
+    : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")
 }
-<h2>Notes</h2>
+</section>
+
+<section aria-labelledby="tasks">
+${sectionHead("tasks", "Tasks", "task", tasks.length)}
+${
+  tasks.length
+    ? `<div class="grid board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>`
+    : emptyState("The board is empty.", "Split work into tasks with <code>/shift:plan</code>.")
+}
+</section>
+
+<div class="grid two">
+<section aria-labelledby="agents">
+${sectionHead("agents", "Agents", "agent", stats.length)}
+${stats.length ? agentsTable : emptyState("No agent activity yet.")}
+</section>
+
+<section aria-labelledby="locks">
+${sectionHead("locks", "Locks", "lock", locks.length)}
+${locks.length ? locksTable : emptyState("No locks.", "Files are locked automatically while an agent edits them.")}
+</section>
+
+<section aria-labelledby="notes">
+${sectionHead("notes", "Notes", "note", notes.length)}
 ${
   notes.length
-    ? `<ul class="events">${notes.map((n) => `<li>${pill(n.kind)} <b>${esc(n.author)}</b>${n.to ? ` → ${esc(n.to)}` : ""}: ${esc(n.text.split("\n")[0])} <span class="muted">${time(n.created)}</span></li>`).join("")}</ul>`
-    : `<p class="muted">No notes.</p>`
+    ? `<ul class="feed">${notes
+        .map(
+          (n) =>
+            `<li>${tag(n.kind)} <b>${esc(n.author)}</b>${n.to ? ` → ${esc(n.to)}` : ""}: ${esc(n.text.split("\n")[0])} <span class="dim">${time(n.created)}</span></li>`,
+        )
+        .join("")}</ul>`
+    : emptyState("No notes yet.")
 }
+</section>
+
+<section aria-labelledby="activity">
+${sectionHead("activity", "Activity", "activity", events.length)}
+${
+  events.length
+    ? `<ul class="feed">${events
+        .map((e) => `<li><span class="dim">${time(e.ts)}</span> <b>${esc(e.agent)}</b> <span class="dim">${esc(e.type)}</span> ${esc(e.summary)}</li>`)
+        .join("")}</ul>`
+    : emptyState("Nothing happened yet.")
+}
+</section>
 </div>
-<div><h2>Activity</h2>
-<ul class="events">${events.map((e) => `<li><span class="muted">${time(e.ts)}</span> <b>${esc(e.agent)}</b> ${esc(e.type)} ${esc(e.summary)}</li>`).join("")}</ul>
-</div>
-</div>
-</main></body></html>
+
+<section aria-labelledby="commands">
+${sectionHead("commands", "Commands", "terminal")}
+<div class="grid tools">${COMMANDS.map(
+  ([cmd, ico, desc]) =>
+    `<button type="button" class="tool" data-copy="${esc(cmd)}">${icon(ico, 16)}<span><b>${esc(cmd)}</b><span class="dim hint">${esc(
+      desc,
+    )}</span><span class="done-msg">copied to clipboard</span></span></button>`,
+).join("")}</div>
+</section>
+
+<footer><span>${pixelSvg(MARK, { size: 10 })} shift</span><span>${esc(store.root)}</span></footer>
+</main>
+<script>${SCRIPT}</script>
+</body>
+</html>
 `;
 }
 

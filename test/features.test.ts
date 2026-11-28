@@ -185,7 +185,9 @@ describe("dashboard", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("a &amp; b");
     expect(html).toContain('http-equiv="refresh" content="5"');
-    for (const h of ["Handovers", "Tasks", "Agents", "Locks", "Notes", "Activity"]) expect(html).toContain(`<h2>${h}</h2>`);
+    for (const id of ["handovers", "tasks", "agents", "locks", "notes", "activity", "commands"]) expect(html).toContain(`<h2 id="${id}">`);
+    expect(html).toContain("live · 5s");
+    expect(html).toContain("#D6FF72");
   });
 });
 
