@@ -1,5 +1,5 @@
 ---
-name: shift-tasks
+name: tasks
 description: "Show the shared task board"
 ---
 

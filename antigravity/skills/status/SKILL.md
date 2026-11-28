@@ -1,5 +1,5 @@
 ---
-name: shift-status
+name: status
 description: "Show what other agents handed over, messages, and locks"
 ---
 

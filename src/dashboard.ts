@@ -178,6 +178,8 @@ h2 .px { color: var(--dim); }
 .stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat.active { border-color: var(--lime); }
 .stat.active .px, .stat.active .num { color: var(--lime); }
+.who-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text); }
+.who-list .sq { margin-right: 5px; }
 .stat.error .px, .stat.error .num { color: var(--err); }
 .summary { padding: 12px 14px; white-space: pre-wrap; }
 
@@ -293,6 +295,35 @@ const SCRIPT = `
     if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
     if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
   });
+  // who is active depends on the clock, not on when the file was written
+  var activeMs = Number(document.body.dataset.activeMs) || 600000;
+  function freshness() {
+    var now = Date.now(), count = 0;
+    document.querySelectorAll(".who-list [data-seen]").forEach(function (el) {
+      var on = now - Date.parse(el.dataset.seen) < activeMs;
+      el.hidden = !on; if (on) count++;
+    });
+    var card = document.getElementById("active-card");
+    if (card) { card.querySelector(".num").textContent = count; card.classList.toggle("active", count > 0); }
+    document.querySelectorAll("tr[data-seen]").forEach(function (tr) {
+      var on = now - Date.parse(tr.dataset.seen) < activeMs;
+      tr.querySelector(".sq").classList.toggle("on", on);
+      var t = tr.querySelector(".st .tag");
+      if (t) { t.className = "tag " + (on ? "active" : "idle"); t.textContent = on ? "active" : "idle"; }
+      var s = tr.querySelector(".seen");
+      if (s) { s.classList.toggle("on", on); s.classList.toggle("dim", !on); }
+    });
+  }
+  // "updated Ns ago": when the data last changed, ticking every second
+  var generated = Date.parse(document.body.dataset.generated), statusText = document.getElementById("status-text");
+  function ago() {
+    if (!statusText || !(Number(document.body.dataset.refresh) > 0)) return;
+    var s = Math.max(0, Math.round((Date.now() - generated) / 1000));
+    statusText.textContent = "live · updated " + (s < 5 ? "just now" : s < 60 ? s + "s ago" : s < 3600 ? Math.floor(s / 60) + "m ago" : Math.floor(s / 3600) + "h ago");
+  }
+  freshness(); ago();
+  setInterval(function () { freshness(); ago(); }, 1000);
+
   // live mode: reload on a timer, keeping what the user had open, filtered and scrolled
   var KEY = "shift-ui:" + location.pathname, every = Number(document.body.dataset.refresh) || 0;
   function save() {
@@ -352,8 +383,15 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
   const live = !!opts.refreshSeconds;
   const statuses: TaskStatus[] = ["todo", "doing", "blocked", "done"];
 
-  const stat = (label: string, value: number, ico: IconName, tone: "active" | "error") =>
-    `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div></div></div>`;
+  const stat = (label: string, value: number, ico: IconName, tone: "active" | "error", detail = "") =>
+    `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div>${detail}</div></div>`;
+  const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));
+  const activeNames = `<div class="who-list">${seenAgents
+    .map(([agent, p]) => {
+      const on = active.some((a) => a.agent === agent);
+      return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(agent)}</span>`;
+    })
+    .join("")}</div>`;
 
   const settings = (
     [
@@ -372,13 +410,25 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
     .map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`)
     .join("");
 
-  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${stats
+  // agents with a heartbeat but no handovers yet are still agents: list them too, active first
+  const known = new Set(stats.map((s) => s.agent));
+  const rows = [
+    ...stats,
+    ...Object.keys(presence)
+      .filter((a) => !known.has(a))
+      .map((agent) => ({ agent, handovers: 0, disputed: 0, dispute_rate: undefined as number | undefined })),
+  ].sort((a, b) => {
+    const on = (x: string) => (active.some((y) => y.agent === x) ? 0 : 1);
+    return on(a.agent) - on(b.agent) || (presence[b.agent]?.last_seen ?? "").localeCompare(presence[a.agent]?.last_seen ?? "");
+  });
+  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th>status</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${rows
     .map((s) => {
       const on = active.some((a) => a.agent === s.agent);
       const rate = s.dispute_rate === undefined ? "–" : Math.round(s.dispute_rate * 100) + "%";
-      return `<tr><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="${
-        on ? "on" : "dim"
-      }">${time(presence[s.agent]?.last_seen)}</td></tr>`;
+      const seen = presence[s.agent]?.last_seen;
+      return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="st">${
+        on ? tag("active", "active") : tag("idle", "idle")
+      }</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
     })
     .join("")}</table></div>`;
 
@@ -400,15 +450,15 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
 <title>shift · ${esc(project)}</title>
 <style>${CSS}</style>
 </head>
-<body data-refresh="${live ? opts.refreshSeconds : 0}">
+<body data-refresh="${live ? opts.refreshSeconds : 0}" data-generated="${new Date().toISOString()}" data-active-ms="${cfg.presence_active_minutes * 60_000}">
 <header>
 <div class="bar">
   <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
   <span class="project" title="${esc(store.root)}">${esc(project)}</span>
   <span class="spacer"></span>
-  <span class="status ${live ? "live" : ""}" role="status"><span class="dot"></span>${
-    live ? `live · ${opts.refreshSeconds}s` : `snapshot · ${time(new Date().toISOString())} UTC`
-  }</span>
+  <span class="status ${live ? "live" : ""}" role="status" title="${live ? `reloads every ${opts.refreshSeconds}s; shows when the data last changed` : ""}"><span class="dot"></span><span id="status-text">${
+    live ? "live · updated just now" : `snapshot · ${time(new Date().toISOString())} UTC`
+  }</span></span>
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
     <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
   </details>
@@ -421,7 +471,7 @@ ${stat("open handovers", open, "handover", "active")}
 ${stat("disputed", disputed, "alert", "error")}
 ${stat("tasks in progress", doing, "task", "active")}
 ${stat("locks", locks.length, "lock", "active")}
-${stat("active agents", active.length, "agent", "active")}
+${stat("active agents", active.length, "agent", "active", activeNames).replace('class="stat', 'id="active-card" class="stat')}
 </div>
 
 ${summary ? `<section>${sectionHead("summary", "Project summary", "summary")}<div class="summary">${esc(summary.text)}</div></section>` : ""}
@@ -454,8 +504,8 @@ ${
 
 <div class="grid two">
 <section aria-labelledby="agents">
-${sectionHead("agents", "Agents", "agent", stats.length)}
-${stats.length ? agentsTable : emptyState("No agent activity yet.")}
+${sectionHead("agents", "Agents", "agent", rows.length)}
+${rows.length ? agentsTable : emptyState("No agent activity yet.")}
 </section>
 
 <section aria-labelledby="locks">

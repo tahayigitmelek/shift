@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -234,10 +234,10 @@ agy plugin install https://github.com/tahayigitmelek/shift/tree/main/antigravity
 
 Then run `/skills reload` in `agy`. You get the MCP tools, the session-start context, lock
 enforcement on `write_to_file`, `replace_file_content` and `multi_replace_file_content`, and these
-slash commands (Antigravity turns each plugin skill into one; it has no `/name:sub` form):
+slash commands, named like in Claude Code (Antigravity turns each plugin skill into `/<plugin>:<skill>`):
 
 ```
-/shift-init   /shift-status   /shift-plan   /shift-tasks   /shift-handover   /shift-review   /shift-ui
+/shift:init   /shift:status   /shift:plan   /shift:tasks   /shift:handover   /shift:review   /shift:ui
 ```
 
 The plugin finds `node` itself (nvm, Homebrew, Volta, fnm), so it also works from the Antigravity app,

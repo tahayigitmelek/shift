@@ -187,7 +187,8 @@ describe("dashboard", () => {
     expect(html).toContain('data-refresh="5"');
     expect(html).not.toContain('http-equiv="refresh"');
     for (const id of ["handovers", "tasks", "agents", "locks", "notes", "activity", "commands"]) expect(html).toContain(`<h2 id="${id}">`);
-    expect(html).toContain("live · 5s");
+    expect(html).toContain("live · updated just now");
+    expect(html).toContain('data-active-ms="600000"');
     expect(html).toContain("#D6FF72");
   });
 });
@@ -412,5 +413,33 @@ describe("MCP roots fallback", () => {
     const r = await client.callTool({ name: "shift_status", arguments: {} });
     expect((r.content as Array<{ text: string }>)[0].text).toContain(`root ${root}`);
     await client.close();
+  });
+});
+
+describe("dashboard agents", () => {
+  it("names the active agents and lists heartbeat-only agents, active first", async () => {
+    const { renderDashboard } = await import("../src/dashboard.js");
+    store.touch("claude", 0);
+    store.touch("antigravity", 0);
+    store.createHandover("codex", { goal: "old work" }); // codex: handovers but no heartbeat
+    const html = renderDashboard(store);
+    const card = html.slice(html.indexOf("active agents"), html.indexOf("active agents") + 400);
+    expect(card).toContain("claude");
+    expect(card).toContain("antigravity");
+    expect(html).toMatch(/<td><span class="sq on"><\/span>(claude|antigravity)<\/td><td class="st"><span class="tag active">active/);
+    expect(html).toMatch(/<tr data-seen="[^"]+"><td><span class="sq on"><\/span>claude/);
+    expect(html.indexOf(">antigravity</td>")).toBeLessThan(html.indexOf(">codex</td>"));
+  });
+});
+
+describe("dashboard follows heartbeats", () => {
+  it("a heartbeat re-renders an opened dashboard with the new agent", async () => {
+    const { dashboardPath, writeDashboard } = await import("../src/dashboard.js");
+    writeDashboard(store);
+    expect(fs.readFileSync(dashboardPath(store), "utf8")).not.toContain(">codex<");
+    store.touch("codex", 0);
+    const html = fs.readFileSync(dashboardPath(store), "utf8");
+    expect(html).toContain('data-seen="');
+    expect(html).toContain("codex");
   });
 });

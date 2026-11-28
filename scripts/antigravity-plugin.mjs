@@ -86,7 +86,8 @@ writeFileSync(
   ) + "\n",
 );
 
-// Claude commands become skills; Antigravity turns each skill into /<skill-name>.
+// Claude commands become skills. Antigravity namespaces plugin skills as <plugin>:<skill>, so the
+// skill "status" is typed /shift:status, the same as the Claude Code command.
 const frontmatter = (text) => {
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   const meta = Object.fromEntries(
@@ -99,11 +100,11 @@ const frontmatter = (text) => {
   return { meta, body: m ? text.slice(m[0].length) : text };
 };
 for (const file of readdirSync(path.join(root, "commands")).filter((f) => f.endsWith(".md"))) {
-  const name = `shift-${path.basename(file, ".md")}`;
+  const name = path.basename(file, ".md");
   const { meta, body } = frontmatter(readFileSync(path.join(root, "commands", file), "utf8"));
   const text = body
     .replaceAll("$ARGUMENTS", "(whatever the user typed after the command, if anything)")
-    .replace(/`\/shift:(\w+)`/g, "`/shift-$1`");
+
   mkdirSync(path.join(out, "skills", name), { recursive: true });
   writeFileSync(
     path.join(out, "skills", name, "SKILL.md"),

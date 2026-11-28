@@ -410,6 +410,8 @@ export class Store {
       all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
       writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
     });
+    // a heartbeat changes who is active: keep the shared dashboard in step (throttled with the write)
+    refreshDashboardIfOpen(this);
   }
 
   markReminded(agent: string): void {

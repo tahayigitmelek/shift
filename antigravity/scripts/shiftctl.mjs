@@ -15236,6 +15236,8 @@ h2 .px { color: var(--dim); }
 .stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat.active { border-color: var(--lime); }
 .stat.active .px, .stat.active .num { color: var(--lime); }
+.who-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text); }
+.who-list .sq { margin-right: 5px; }
 .stat.error .px, .stat.error .num { color: var(--err); }
 .summary { padding: 12px 14px; white-space: pre-wrap; }
 
@@ -15350,6 +15352,35 @@ var SCRIPT = `
     if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
     if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
   });
+  // who is active depends on the clock, not on when the file was written
+  var activeMs = Number(document.body.dataset.activeMs) || 600000;
+  function freshness() {
+    var now = Date.now(), count = 0;
+    document.querySelectorAll(".who-list [data-seen]").forEach(function (el) {
+      var on = now - Date.parse(el.dataset.seen) < activeMs;
+      el.hidden = !on; if (on) count++;
+    });
+    var card = document.getElementById("active-card");
+    if (card) { card.querySelector(".num").textContent = count; card.classList.toggle("active", count > 0); }
+    document.querySelectorAll("tr[data-seen]").forEach(function (tr) {
+      var on = now - Date.parse(tr.dataset.seen) < activeMs;
+      tr.querySelector(".sq").classList.toggle("on", on);
+      var t = tr.querySelector(".st .tag");
+      if (t) { t.className = "tag " + (on ? "active" : "idle"); t.textContent = on ? "active" : "idle"; }
+      var s = tr.querySelector(".seen");
+      if (s) { s.classList.toggle("on", on); s.classList.toggle("dim", !on); }
+    });
+  }
+  // "updated Ns ago": when the data last changed, ticking every second
+  var generated = Date.parse(document.body.dataset.generated), statusText = document.getElementById("status-text");
+  function ago() {
+    if (!statusText || !(Number(document.body.dataset.refresh) > 0)) return;
+    var s = Math.max(0, Math.round((Date.now() - generated) / 1000));
+    statusText.textContent = "live \xB7 updated " + (s < 5 ? "just now" : s < 60 ? s + "s ago" : s < 3600 ? Math.floor(s / 60) + "m ago" : Math.floor(s / 3600) + "h ago");
+  }
+  freshness(); ago();
+  setInterval(function () { freshness(); ago(); }, 1000);
+
   // live mode: reload on a timer, keeping what the user had open, filtered and scrolled
   var KEY = "shift-ui:" + location.pathname, every = Number(document.body.dataset.refresh) || 0;
   function save() {
@@ -15406,7 +15437,12 @@ function renderDashboard(store, opts = {}) {
   const doing = tasks.filter((t) => t.status === "doing").length;
   const live = !!opts.refreshSeconds;
   const statuses = ["todo", "doing", "blocked", "done"];
-  const stat = (label, value, ico, tone) => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div></div></div>`;
+  const stat = (label, value, ico, tone, detail = "") => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div>${detail}</div></div>`;
+  const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));
+  const activeNames = `<div class="who-list">${seenAgents.map(([agent, p]) => {
+    const on = active.some((a) => a.agent === agent);
+    return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(agent)}</span>`;
+  }).join("")}</div>`;
   const settings = [
     ["lock_mode", cfg.lock_mode],
     ["auto_claim", String(cfg.auto_claim)],
@@ -15416,10 +15452,19 @@ function renderDashboard(store, opts = {}) {
     ["worktree_dir", cfg.worktree_dir]
   ].map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`).join("");
   const filters = ["all", "open", "acked", "disputed", "partial", "verified"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
-  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${stats.map((s) => {
+  const known = new Set(stats.map((s) => s.agent));
+  const rows = [
+    ...stats,
+    ...Object.keys(presence).filter((a) => !known.has(a)).map((agent) => ({ agent, handovers: 0, disputed: 0, dispute_rate: void 0 }))
+  ].sort((a, b) => {
+    const on = (x) => active.some((y) => y.agent === x) ? 0 : 1;
+    return on(a.agent) - on(b.agent) || (presence[b.agent]?.last_seen ?? "").localeCompare(presence[a.agent]?.last_seen ?? "");
+  });
+  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th>status</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${rows.map((s) => {
     const on = active.some((a) => a.agent === s.agent);
     const rate = s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%";
-    return `<tr><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="${on ? "on" : "dim"}">${time(presence[s.agent]?.last_seen)}</td></tr>`;
+    const seen = presence[s.agent]?.last_seen;
+    return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="st">${on ? tag("active", "active") : tag("idle", "idle")}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
   }).join("")}</table></div>`;
   const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
     (l) => `<tr><td><code>${esc(l.path)}</code></td><td>${esc(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
@@ -15435,13 +15480,13 @@ function renderDashboard(store, opts = {}) {
 <title>shift \xB7 ${esc(project)}</title>
 <style>${CSS}</style>
 </head>
-<body data-refresh="${live ? opts.refreshSeconds : 0}">
+<body data-refresh="${live ? opts.refreshSeconds : 0}" data-generated="${(/* @__PURE__ */ new Date()).toISOString()}" data-active-ms="${cfg.presence_active_minutes * 6e4}">
 <header>
 <div class="bar">
   <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
   <span class="project" title="${esc(store.root)}">${esc(project)}</span>
   <span class="spacer"></span>
-  <span class="status ${live ? "live" : ""}" role="status"><span class="dot"></span>${live ? `live \xB7 ${opts.refreshSeconds}s` : `snapshot \xB7 ${time((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span>
+  <span class="status ${live ? "live" : ""}" role="status" title="${live ? `reloads every ${opts.refreshSeconds}s; shows when the data last changed` : ""}"><span class="dot"></span><span id="status-text">${live ? "live \xB7 updated just now" : `snapshot \xB7 ${time((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span></span>
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
     <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
   </details>
@@ -15454,7 +15499,7 @@ ${stat("open handovers", open2, "handover", "active")}
 ${stat("disputed", disputed, "alert", "error")}
 ${stat("tasks in progress", doing, "task", "active")}
 ${stat("locks", locks.length, "lock", "active")}
-${stat("active agents", active.length, "agent", "active")}
+${stat("active agents", active.length, "agent", "active", activeNames).replace('class="stat', 'id="active-card" class="stat')}
 </div>
 
 ${summary ? `<section>${sectionHead("summary", "Project summary", "summary")}<div class="summary">${esc(summary.text)}</div></section>` : ""}
@@ -15477,8 +15522,8 @@ ${tasks.length ? `<div class="grid board">${statuses.map((s) => taskColumn(s, ta
 
 <div class="grid two">
 <section aria-labelledby="agents">
-${sectionHead("agents", "Agents", "agent", stats.length)}
-${stats.length ? agentsTable : emptyState("No agent activity yet.")}
+${sectionHead("agents", "Agents", "agent", rows.length)}
+${rows.length ? agentsTable : emptyState("No agent activity yet.")}
 </section>
 
 <section aria-labelledby="locks">
@@ -15885,6 +15930,7 @@ var Store = class _Store {
       all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
       writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
     });
+    refreshDashboardIfOpen(this);
   }
   markReminded(agent) {
     withMutex(this.dir, () => {
@@ -16184,8 +16230,9 @@ function hooksConfig(host, bin) {
   const block = {
     hooks: {
       SessionStart: [{ matcher: "startup|resume|clear|compact|fork", hooks: [{ type: "command", command: cmd("session-start"), statusMessage: "shift: loading handovers" }] }],
-      PreToolUse: [{ matcher: "^apply_patch$", hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10 }] }],
-      SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3 }] }]
+      // Codex has no hook name field; statusMessage is the only label it shows
+      PreToolUse: [{ matcher: "^apply_patch$", hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10, statusMessage: "shift: checking file locks" }] }],
+      SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3, statusMessage: "shift: releasing auto locks" }] }]
     }
   };
   return JSON.stringify(block, null, 2);
@@ -45698,7 +45745,7 @@ function instructionFiles(root, files) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.3.0" : "dev";
+var VERSION = true ? "0.3.1" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {

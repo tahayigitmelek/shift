@@ -1,5 +1,5 @@
 ---
-name: shift-init
+name: init
 description: "Set up shift in this project (.shift/ and the protocol block for other agents)"
 ---
 

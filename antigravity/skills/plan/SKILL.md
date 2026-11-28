@@ -1,5 +1,5 @@
 ---
-name: shift-plan
+name: plan
 description: "Split a piece of work into tasks on the shared board so several agents can pick them up"
 ---
 

@@ -1,5 +1,5 @@
 ---
-name: shift-review
+name: review
 description: "Take over a pending handover and verify its claims"
 ---
 

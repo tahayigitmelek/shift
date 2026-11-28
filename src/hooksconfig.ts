@@ -40,8 +40,9 @@ export function hooksConfig(host: HooksHost, bin: string): string {
   const block = {
     hooks: {
       SessionStart: [{ matcher: "startup|resume|clear|compact|fork", hooks: [{ type: "command", command: cmd("session-start"), statusMessage: "shift: loading handovers" }] }],
-      PreToolUse: [{ matcher: "^apply_patch$", hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10 }] }],
-      SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3 }] }],
+      // Codex has no hook name field; statusMessage is the only label it shows
+      PreToolUse: [{ matcher: "^apply_patch$", hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10, statusMessage: "shift: checking file locks" }] }],
+      SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3, statusMessage: "shift: releasing auto locks" }] }],
     },
   };
   return JSON.stringify(block, null, 2);

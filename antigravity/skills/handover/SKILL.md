@@ -1,5 +1,5 @@
 ---
-name: shift-handover
+name: handover
 description: "Hand your current work over to another agent with checkable claims"
 ---
 
