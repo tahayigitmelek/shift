@@ -1,0 +1,15 @@
+{
+  "name": "shift",
+  "owner": {
+    "name": "tahayigitmelek",
+    "url": "https://github.com/tahayigitmelek"
+  },
+  "plugins": [
+    {
+      "name": "shift",
+      "source": "./",
+      "description": "Handovers, claim verification, notes and path locks between multiple AI agents working in one project"
+    }
+  ],
+  "description": "shift: handovers, claim verification, task board and locks for multiple AI agents in one project"
+}

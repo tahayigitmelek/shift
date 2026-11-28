@@ -1,0 +1,217 @@
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline/promises";
+import { type HookFormat, preToolUse, sessionEnd, sessionStart, stop } from "./hooks.js";
+import { hooksConfig } from "./hooksconfig.js";
+import { agentStats, renderStats } from "./stats.js";
+import { resolveAgent } from "./identity.js";
+import { runMcp } from "./mcp.js";
+import { SNIPPET } from "./snippet.js";
+import { openStore } from "./store.js";
+import { spawn } from "node:child_process";
+import { renderDashboard } from "./dashboard.js";
+import { renderNote } from "./render.js";
+import { writeAtomic } from "./fsutil.js";
+import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./worktree.js";
+import { statusText } from "./summary.js";
+import { renderChecks, runChecks, verdictsFrom } from "./verify.js";
+import { reviewAndSync } from "./tasks.js";
+
+const USAGE = `shiftctl — multi-agent handover protocol
+
+Usage:
+  shiftctl mcp                          start the MCP server (stdio)
+  shiftctl init [--agents-md FILE]      create .shift/ (and append the protocol to FILE, e.g. AGENTS.md)
+  shiftctl status [--agent NAME]        show pending handovers, messages, locks
+  shiftctl worktree add NAME [--base REF]   new git worktree on branch shift/NAME, sharing .shift/
+  shiftctl worktree list | remove NAME [--force]
+  shiftctl ui [--open] [--watch [SECONDS]] [--out FILE]
+                                        HTML dashboard (default .shift/dashboard.html); --watch keeps it fresh
+  shiftctl note "TEXT" [--to AGENT|all] [--kind KIND] [--ref ID]
+                                        leave a note or message for the agents (as "human")
+  shiftctl inbox                        read messages agents sent to "human"
+  shiftctl stats                        per-agent track record: confirmed / disputed claims, dispute rate
+  shiftctl snippet                      print the instructions block for AGENTS.md / GEMINI.md
+  shiftctl verify ID [--yes] [--record] [--agent NAME]
+                                        run the claim commands of a handover (asks first unless --yes);
+                                        --record writes the result as a review by NAME (default human)
+  shiftctl hooks-config gemini|codex     print the hooks block to paste into that agent's config
+  shiftctl hook session-start --agent NAME [--format claude|gemini|codex]
+  shiftctl hook pre-tool-use --agent NAME [--format claude|gemini|codex]
+  shiftctl hook session-end --agent NAME
+  shiftctl hook stop --agent NAME
+
+Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root.`;
+
+function flag(args: string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+function appendSnippet(file: string): string {
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (existing.includes("<!-- shift:begin -->")) return `${file} already has the shift block.`;
+  fs.writeFileSync(file, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
+  return `Added the shift block to ${file}.`;
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [cmd, ...rest] = argv;
+  switch (cmd) {
+    case "mcp":
+      await runMcp();
+      return -1; // keep running
+    case "init": {
+      const store = openStore();
+      store.init();
+      console.log(`Initialized ${store.dir}`);
+      const md = flag(rest, "--agents-md");
+      if (md) console.log(appendSnippet(path.resolve(store.root, md)));
+      return 0;
+    }
+    case "status":
+      console.log(statusText(openStore(), resolveAgent(flag(rest, "--agent") ?? "human")));
+      return 0;
+    case "verify": {
+      const id = rest.find((a) => !a.startsWith("--"));
+      if (!id) throw new Error("usage: shiftctl verify ID [--yes] [--record] [--agent NAME]");
+      const store = openStore();
+      const h = store.getHandover(id);
+      const cmds = h.done.map((c, i) => (c.cmd ? `  ${i}. ${c.cmd}` : "")).filter(Boolean);
+      if (!cmds.length) {
+        console.log(`${id} has no claim commands.`);
+        return 0;
+      }
+      console.log(`Commands from ${h.from}'s handover ${id} (run in ${store.root}):\n${cmds.join("\n")}`);
+      if (!rest.includes("--yes")) {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        const answer = await rl.question("Run them? [y/N] ");
+        rl.close();
+        if (!/^y(es)?$/i.test(answer.trim())) return 1;
+      }
+      const cfg = store.config();
+      const results = runChecks(h, store.root, { mode: "all", allow: [], timeoutSeconds: cfg.verify_timeout_seconds });
+      console.log(renderChecks(results));
+      if (rest.includes("--record")) {
+        const agent = resolveAgent(flag(rest, "--agent") ?? "human");
+        const { review: r, reopened } = reviewAndSync(store, agent, id, { verdicts: verdictsFrom(results), summary: `shiftctl verify by ${agent}` });
+        console.log(`Recorded review ${r.id}: ${r.result}${reopened.length ? `; reopened ${reopened.map((t) => t.id).join(", ")}` : ""}`);
+      }
+      return results.some((r) => r.ran && r.exit !== 0) ? 2 : 0;
+    }
+    case "worktree": {
+      const store = openStore();
+      const [sub, name] = rest;
+      const agent = resolveAgent(flag(rest, "--agent") ?? "human");
+      if (sub === "add" && name) {
+        const wt = addWorktree(store, agent, name, flag(rest, "--base"));
+        console.log(`Created ${wt.path} on branch ${wt.branch}.\nStart an agent there, for example:\n  cd ${wt.path} && SHIFT_AGENT=${name} claude`);
+        return 0;
+      }
+      if (sub === "remove" && name) {
+        console.log(`Removed ${removeWorktree(store, agent, name, rest.includes("--force"))} (branch shift/${name} kept).`);
+        return 0;
+      }
+      if (sub === "list" || sub === undefined) {
+        const base = worktreeBase(store);
+        for (const w of listWorktrees(store))
+          console.log(`${w.main ? "main " : w.path.startsWith(base + path.sep) ? "shift" : "other"}  ${w.branch ?? "(detached)"}  ${w.path}`);
+        return 0;
+      }
+      throw new Error("usage: shiftctl worktree add NAME [--base REF] | list | remove NAME [--force]");
+    }
+    case "ui": {
+      const store = openStore();
+      if (!store.initialized) throw new Error(`shift: no .shift/ in ${store.root}; run shiftctl init`);
+      const out = path.resolve(flag(rest, "--out") ?? path.join(store.dir, "dashboard.html"));
+      const wi = rest.indexOf("--watch");
+      const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
+      const render = () => writeAtomic(out, renderDashboard(store, { refreshSeconds: watch || undefined }));
+      render();
+      console.log(`Wrote ${out}`);
+      if (rest.includes("--open")) {
+        const [cmd, args] =
+          process.platform === "darwin" ? ["open", [out]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", out]] : ["xdg-open", [out]];
+        spawn(cmd, args as string[], { detached: true, stdio: "ignore" }).unref();
+      }
+      if (!watch) return 0;
+      console.log(`Regenerating every ${watch}s; Ctrl+C to stop.`);
+      setInterval(() => {
+        try {
+          render();
+        } catch (err) {
+          console.error((err as Error).message);
+        }
+      }, watch * 1000);
+      return -1;
+    }
+    case "note": {
+      // a human talking to the agents: shiftctl note "use pnpm" --kind decision --to codex
+      const text = rest.find((a, i) => !a.startsWith("--") && !["--to", "--kind", "--agent", "--ref"].includes(rest[i - 1]));
+      if (!text) throw new Error('usage: shiftctl note "TEXT" [--to AGENT|all] [--kind note|decision|question|answer|warning] [--ref ID]');
+      const kind = (flag(rest, "--kind") ?? "note") as "note";
+      if (!["note", "decision", "question", "answer", "warning"].includes(kind)) throw new Error(`shift: unknown kind "${kind}"`);
+      const n = openStore().addNote(resolveAgent(flag(rest, "--agent") ?? "human"), { text, kind, to: flag(rest, "--to"), ref: flag(rest, "--ref") });
+      console.log(`Saved ${n.id}.`);
+      return 0;
+    }
+    case "inbox": {
+      const notes = openStore().readInbox(resolveAgent(flag(rest, "--agent") ?? "human"));
+      console.log(notes.length ? notes.map((n) => `${n.id}\n${renderNote(n)}`).join("\n\n") : "Inbox empty.");
+      return 0;
+    }
+    case "hooks-config": {
+      const host = rest.find((a) => !a.startsWith("--"));
+      if (host !== "gemini" && host !== "codex") throw new Error("usage: shiftctl hooks-config gemini|codex [--bin PATH]");
+      console.log(hooksConfig(host, flag(rest, "--bin") ?? process.argv[1]));
+      return 0;
+    }
+    case "stats":
+      console.log(renderStats(agentStats(openStore())));
+      return 0;
+    case "snippet":
+      process.stdout.write(SNIPPET);
+      return 0;
+    case "hook": {
+      const agent = flag(rest, "--agent");
+      // hooks must never break the host agent: swallow errors, exit 0
+      try {
+        const fmt = (flag(rest, "--format") ?? "claude") as HookFormat;
+        if (!["claude", "gemini", "codex"].includes(fmt)) throw new Error(`unknown --format "${fmt}"`);
+        const out =
+          rest[0] === "session-start"
+            ? sessionStart(agent, undefined, fmt)
+            : rest[0] === "pre-tool-use"
+              ? preToolUse(agent, undefined, fmt)
+              : rest[0] === "session-end"
+                ? sessionEnd(agent)
+                : rest[0] === "stop" && fmt === "claude"
+                  ? stop(agent)
+                  : undefined;
+        if (out) process.stdout.write(out);
+      } catch (err) {
+        process.stderr.write(`shift hook error: ${(err as Error).message}\n`);
+      }
+      return 0;
+    }
+    case undefined:
+    case "help":
+    case "--help":
+    case "-h":
+      console.log(USAGE);
+      return 0;
+    default:
+      console.error(`Unknown command "${cmd}".\n\n${USAGE}`);
+      return 1;
+  }
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    if (code >= 0) process.exit(code);
+  },
+  (err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  },
+);

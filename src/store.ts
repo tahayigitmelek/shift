@@ -1,0 +1,520 @@
+import fs from "node:fs";
+import path from "node:path";
+import YAML from "yaml";
+import { newId, readIfExists, withMutex, writeAtomic } from "./fsutil.js";
+import { gitBranch, gitInfo, gitMainWorktree, gitToplevel } from "./git.js";
+import { notificationFor, sendNotification } from "./notify.js";
+import { fromDoc, renderHandover, renderNote, renderReview, toDoc } from "./render.js";
+import type {
+  Claim,
+  ClaimVerdict,
+  Config,
+  Event,
+  Handover,
+  HandoverStatus,
+  Lock,
+  Note,
+  NoteKind,
+  Presence,
+  Review,
+} from "./types.js";
+
+export const DEFAULT_CONFIG: Config = {
+  lock_mode: "deny",
+  lock_ttl_minutes: 120,
+  auto_claim: true,
+  auto_claim_ttl_minutes: 30,
+  verify_allow: [],
+  verify_timeout_seconds: 300,
+  compact_threshold: 20,
+  presence_active_minutes: 10,
+  presence_stale_minutes: 20,
+  remind_handover: false,
+  remind_interval_minutes: 60,
+  worktree_dir: "../{repo}.worktrees",
+  notify: false,
+  notify_command: [],
+};
+
+const CONFIG_HEADER = `# lock_mode: deny | ask | off      how the edit hook treats paths another agent has claimed
+# auto_claim: true | false        the edit hook locks a file on first edit (released at session end / handover)
+# verify_allow: [npm test, ...]   command prefixes shift_verify may run by itself; others are only listed
+# compact_threshold: N            suggest compaction when this many reviewed handovers/notes pile up
+# presence_stale_minutes: N       auto locks of an agent silent this long are dropped
+# remind_handover: true | false   Claude Code Stop hook reminds an agent holding edits to write a handover
+# worktree_dir: path              where shiftctl worktree add creates worktrees ({repo} = project folder)
+# notify: true | false            desktop notification on handovers, disputes, questions, warnings, notes to human
+# notify_command: [ntfy, publish, my-topic]   custom notifier; title and message are appended as arguments
+`;
+
+/**
+ * Project root (where .shift/ lives): SHIFT_ROOT, else nearest ancestor with .shift/, else the main
+ * git worktree (so linked worktrees share one .shift/), else cwd.
+ */
+export function findRoot(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env): string {
+  if (env.SHIFT_ROOT) return path.resolve(env.SHIFT_ROOT);
+  let dir = path.resolve(cwd);
+  for (;;) {
+    if (fs.existsSync(path.join(dir, ".shift"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return gitMainWorktree(cwd) ?? gitToplevel(cwd) ?? path.resolve(cwd);
+}
+
+/** Store for an agent working in `cwd`: shared root, plus the agent's own worktree for git and paths. */
+export function openStore(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env): Store {
+  const root = findRoot(cwd, env);
+  return new Store(root, undefined, gitToplevel(cwd) ?? root);
+}
+
+export interface CreateHandoverInput {
+  to?: string;
+  goal: string;
+  done?: Claim[];
+  not_done?: string[];
+  next_steps?: string[];
+  risks?: string[];
+  verification?: string[];
+  files?: string[];
+  /** Task ids this handover reports on. */
+  tasks?: string[];
+  /** Keep your locks after the handover (default: release them). */
+  keep_locks?: boolean;
+}
+
+export interface AddNoteInput {
+  text: string;
+  kind?: NoteKind;
+  to?: string;
+  files?: string[];
+  ref?: string;
+}
+
+export class Store {
+  readonly root: string;
+  readonly dir: string;
+  /** Top of the worktree this agent works in; equals root except in linked git worktrees. */
+  readonly work: string;
+  /** Test seam: replaces the desktop notifier. */
+  notifier?: (cfg: Config, message: string) => void;
+
+  constructor(root: string, private readonly clock: () => Date = () => new Date(), work?: string) {
+    this.root = root;
+    this.dir = path.join(root, ".shift");
+    this.work = work ?? root;
+  }
+
+  get initialized(): boolean {
+    return fs.existsSync(this.dir);
+  }
+
+  /** @internal helpers below are shared with the feature modules (tasks, presence, stats). */
+  now(): string {
+    return this.clock().toISOString();
+  }
+
+  p(...parts: string[]): string {
+    return path.join(this.dir, ...parts);
+  }
+
+  init(): void {
+    for (const d of ["handovers", "reviews", "notes", "tasks"]) fs.mkdirSync(this.p(d), { recursive: true });
+    if (!fs.existsSync(this.p("config.yml"))) writeAtomic(this.p("config.yml"), CONFIG_HEADER + YAML.stringify(DEFAULT_CONFIG));
+    // ephemeral state stays out of git; add missing lines so older projects pick up new entries
+    const ignore = readIfExists(this.p(".gitignore")) ?? "";
+    const missing = ["locks.json", "presence.json", "dashboard.html", ".mutex/", "*.tmp"].filter((l) => !ignore.split("\n").includes(l));
+    if (missing.length) writeAtomic(this.p(".gitignore"), ignore + (ignore && !ignore.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
+  }
+
+  config(): Config {
+    const raw = readIfExists(this.p("config.yml"));
+    return { ...DEFAULT_CONFIG, ...(raw ? (YAML.parse(raw) ?? {}) : {}) };
+  }
+
+  // ---------- events ----------
+
+  log(agent: string, type: string, summary: string, ref?: string): void {
+    const ev: Event = { ts: this.now(), agent, type, ref, summary };
+    fs.appendFileSync(this.p("log.jsonl"), JSON.stringify(ev) + "\n");
+    const cfg = this.config();
+    if (cfg.notify) {
+      const msg = notificationFor(ev);
+      if (msg) (this.notifier ?? sendNotification)(cfg, msg);
+    }
+  }
+
+  events(limit = 20): Event[] {
+    const raw = readIfExists(this.p("log.jsonl")) ?? "";
+    return raw
+      .split("\n")
+      .filter(Boolean)
+      .slice(-limit)
+      .map((l) => JSON.parse(l) as Event);
+  }
+
+  // ---------- generic doc io ----------
+
+  readAll<T>(sub: string, opts: { archived?: boolean } = {}): T[] {
+    const dirs = [this.p(sub), ...(opts.archived ? [this.p("archive", sub)] : [])];
+    return dirs
+      .filter((d) => fs.existsSync(d))
+      .flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith(".md")).map((f) => path.join(d, f)))
+      .sort((a, b) => path.basename(a).localeCompare(path.basename(b)))
+      .map((f) => fromDoc<T>(fs.readFileSync(f, "utf8")));
+  }
+
+  readOne<T>(sub: string, id: string): T {
+    if (!/^[a-z]+-[0-9a-f-]+$/i.test(id)) throw new Error(`shift: invalid id "${id}"`);
+    const raw = readIfExists(this.p(sub, `${id}.md`)) ?? readIfExists(this.p("archive", sub, `${id}.md`));
+    if (!raw) throw new Error(`shift: ${sub.replace(/s$/, "")} "${id}" not found`);
+    return fromDoc<T>(raw);
+  }
+
+  private writeHandover(h: Handover): void {
+    writeAtomic(this.p("handovers", `${h.id}.md`), toDoc(h, renderHandover(h)));
+  }
+
+  // ---------- handovers ----------
+
+  createHandover(agent: string, input: CreateHandoverInput): Handover {
+    this.init();
+    const h = withMutex(this.dir, () => {
+      // base = HEAD of the previous handover on the same branch, so parallel branches do not mix
+      const branch = gitBranch(this.work);
+      const prev = this.listHandovers().filter((h) => h.git?.head && h.git.branch === branch).at(-1);
+      const git = gitInfo(this.work, prev?.git?.head);
+      const files = [...new Set([...(input.files ?? []), ...(git?.files ?? [])])].sort();
+      const h: Handover = {
+        id: newId("ho", this.clock()),
+        from: agent,
+        to: input.to?.trim() || "any",
+        status: "open",
+        created: this.now(),
+        goal: input.goal,
+        done: (input.done ?? []).map((c) => ({ text: c.text, ...(c.evidence ? { evidence: c.evidence } : {}), ...(c.cmd ? { cmd: c.cmd } : {}) })),
+        not_done: input.not_done ?? [],
+        next_steps: input.next_steps ?? [],
+        risks: input.risks ?? [],
+        verification: input.verification ?? [],
+        files,
+        ...(input.tasks?.length ? { tasks: input.tasks } : {}),
+        ...(git ? { git } : {}),
+        reviews: [],
+      };
+      this.writeHandover(h);
+      this.log(agent, "handover.create", `→ ${h.to}: ${h.goal.split("\n")[0]}`, h.id);
+      return h;
+    });
+    if (!input.keep_locks) this.release(agent);
+    return h;
+  }
+
+  listHandovers(filter: { status?: HandoverStatus[]; for?: string } = {}): Handover[] {
+    return this.readAll<Handover>("handovers").filter(
+      (h) =>
+        (!filter.status || filter.status.includes(h.status)) &&
+        (!filter.for || (h.from !== filter.for && (h.to === "any" || h.to === filter.for))),
+    );
+  }
+
+  getHandover(id: string): Handover {
+    return this.readOne<Handover>("handovers", id);
+  }
+
+  /** Handovers waiting for `agent`: addressed to it (or any), not its own, not yet reviewed. */
+  pendingFor(agent: string): Handover[] {
+    return this.listHandovers({ for: agent, status: ["open", "acked"] }).filter(
+      (h) => h.status === "open" || h.acked_by === agent,
+    );
+  }
+
+  ackHandover(agent: string, id: string): Handover {
+    return withMutex(this.dir, () => {
+      const h = this.getHandover(id);
+      if (h.from === agent) throw new Error("shift: cannot ack your own handover");
+      if (h.status !== "open" && h.acked_by !== agent)
+        throw new Error(`shift: handover ${id} is already ${h.status}${h.acked_by ? ` (by ${h.acked_by})` : ""}`);
+      if (h.status === "open") {
+        h.status = "acked";
+        h.acked_by = agent;
+        h.acked_at = this.now();
+        this.writeHandover(h);
+        this.log(agent, "handover.ack", `took over from ${h.from}`, h.id);
+      }
+      return h;
+    });
+  }
+
+  reviewHandover(agent: string, id: string, input: { verdicts: ClaimVerdict[]; summary: string }): Review {
+    return withMutex(this.dir, () => {
+      const h = this.getHandover(id);
+      if (h.from === agent) throw new Error("shift: cannot review your own handover");
+      for (const v of input.verdicts) {
+        if (!Number.isInteger(v.claim) || v.claim < 0 || v.claim >= h.done.length)
+          throw new Error(`shift: claim index ${v.claim} out of range (handover has ${h.done.length} claims)`);
+      }
+      // claims without a verdict count as unverified
+      const byClaim = new Map(input.verdicts.map((v) => [v.claim, v]));
+      const verdicts = h.done.map((_, i) => byClaim.get(i) ?? { claim: i, verdict: "unverified" as const });
+      const result: Review["result"] = verdicts.some((v) => v.verdict === "disputed")
+        ? "disputed"
+        : verdicts.every((v) => v.verdict === "confirmed")
+          ? "verified"
+          : "partial";
+      const r: Review = {
+        id: newId("rv", this.clock()),
+        handover: id,
+        reviewer: agent,
+        created: this.now(),
+        result,
+        summary: input.summary,
+        verdicts,
+      };
+      writeAtomic(this.p("reviews", `${r.id}.md`), toDoc(r, renderReview(r, h)));
+      h.status = result;
+      h.reviews.push(r.id);
+      if (!h.acked_by) {
+        h.acked_by = agent;
+        h.acked_at = this.now();
+      }
+      this.writeHandover(h);
+      const disputed = verdicts.filter((v) => v.verdict === "disputed").length;
+      this.log(agent, "handover.review", `${result}${disputed ? ` (${disputed} disputed)` : ""}`, id);
+      return r;
+    });
+  }
+
+  getReview(id: string): Review {
+    return this.readOne<Review>("reviews", id);
+  }
+
+  // ---------- notes / messages ----------
+
+  addNote(agent: string, input: AddNoteInput): Note {
+    this.init();
+    const n: Note = {
+      id: newId("nt", this.clock()),
+      author: agent,
+      kind: input.kind ?? "note",
+      ...(input.to ? { to: input.to } : {}),
+      text: input.text,
+      files: input.files ?? [],
+      ...(input.ref ? { ref: input.ref } : {}),
+      created: this.now(),
+      read_by: [],
+    };
+    writeAtomic(this.p("notes", `${n.id}.md`), toDoc(n, renderNote(n)));
+    this.log(agent, `note.${n.kind}`, `${n.to ? `→ ${n.to}: ` : ""}${n.text.split("\n")[0]}`, n.id);
+    return n;
+  }
+
+  listNotes(filter: { kind?: NoteKind[]; limit?: number } = {}): Note[] {
+    const all = this.readAll<Note>("notes").filter((n) => !filter.kind || filter.kind.includes(n.kind));
+    return filter.limit ? all.slice(-filter.limit) : all;
+  }
+
+  unreadFor(agent: string): Note[] {
+    return this.readAll<Note>("notes").filter(
+      (n) => (n.to === agent || n.to === "all") && n.author !== agent && !n.read_by.includes(agent),
+    );
+  }
+
+  /** Return unread notes addressed to `agent` and mark them read. */
+  readInbox(agent: string): Note[] {
+    return withMutex(this.dir, () => {
+      const unread = this.unreadFor(agent);
+      for (const n of unread) {
+        n.read_by.push(agent);
+        writeAtomic(this.p("notes", `${n.id}.md`), toDoc(n, renderNote(n)));
+      }
+      return unread;
+    });
+  }
+
+  // ---------- compaction ----------
+
+  /** The rolling project summary written by compaction, if any. */
+  summary(): { text: string; updated: string; by: string } | undefined {
+    const raw = readIfExists(this.p("SUMMARY.md"));
+    if (!raw) return undefined;
+    const meta = fromDoc<{ updated: string; by: string }>(raw);
+    const text = raw.replace(/^---\n[\s\S]*?\n---\n?/, "").trim();
+    return { text, updated: meta.updated, by: meta.by };
+  }
+
+  /**
+   * Items that can be folded into the summary: reviewed handovers (and their reviews) and
+   * non-decision notes that are not waiting to be read. The newest `keepLast` of each stay live.
+   * Decisions are never archived: they stay binding and visible.
+   */
+  compactCandidates(keepLast = 5): { handovers: Handover[]; reviews: Review[]; notes: Note[] } {
+    const reviewed = this.listHandovers({ status: ["verified", "partial", "disputed"] });
+    const handovers = keepLast > 0 ? reviewed.slice(0, -keepLast) : reviewed;
+    const reviews = handovers.flatMap((h) => h.reviews.map((r) => this.getReview(r)));
+    const settled = this.readAll<Note>("notes").filter(
+      (n) => n.kind !== "decision" && (!n.to || n.to === "all" || n.read_by.includes(n.to)),
+    );
+    const notes = keepLast > 0 ? settled.slice(0, -keepLast) : settled;
+    return { handovers, reviews, notes };
+  }
+
+  /** Write the new summary and move the given handovers (with their reviews) and notes to archive/. */
+  compactCommit(agent: string, summaryText: string, ids: string[]): string[] {
+    if (!summaryText.trim()) throw new Error("shift: summary is empty");
+    return withMutex(this.dir, () => {
+      const c = this.compactCandidates(0);
+      const allowed = new Map<string, string>([
+        ...c.handovers.map((h) => [h.id, "handovers"] as [string, string]),
+        ...c.notes.map((n) => [n.id, "notes"] as [string, string]),
+      ]);
+      const bad = ids.filter((id) => !allowed.has(id));
+      if (bad.length) throw new Error(`shift: not archivable (open, unread, decision or unknown): ${bad.join(", ")}`);
+      const moves: Array<[string, string]> = [];
+      for (const id of ids) {
+        const sub = allowed.get(id)!;
+        moves.push([sub, id]);
+        if (sub === "handovers") for (const r of c.handovers.find((h) => h.id === id)!.reviews) moves.push(["reviews", r]);
+      }
+      const prev = this.summary();
+      writeAtomic(this.p("SUMMARY.md"), toDoc({ updated: this.now(), by: agent, previous_update: prev?.updated ?? null }, summaryText));
+      for (const [sub, id] of moves) {
+        const from = this.p(sub, `${id}.md`);
+        if (!fs.existsSync(from)) continue;
+        fs.mkdirSync(this.p("archive", sub), { recursive: true });
+        fs.renameSync(from, this.p("archive", sub, `${id}.md`));
+      }
+      this.log(agent, "compact", `archived ${ids.length} item(s), summary updated`);
+      return moves.map(([, id]) => id);
+    });
+  }
+
+  // ---------- presence ----------
+
+  presence(): Record<string, Presence> {
+    const raw = readIfExists(this.p("presence.json"));
+    return raw ? (JSON.parse(raw) as Record<string, Presence>) : {};
+  }
+
+  /** Record that `agent` is alive. Throttled: writes at most once per `throttleMs`. */
+  touch(agent: string, throttleMs = 30_000): void {
+    if (!this.initialized || agent === "unknown") return;
+    const now = this.clock().getTime();
+    const seen = this.presence()[agent]?.last_seen;
+    if (seen && now - Date.parse(seen) < throttleMs) return;
+    withMutex(this.dir, () => {
+      const all = this.presence();
+      all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
+      writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
+    });
+  }
+
+  markReminded(agent: string): void {
+    withMutex(this.dir, () => {
+      const all = this.presence();
+      all[agent] = { last_seen: all[agent]?.last_seen ?? this.now(), reminded_at: this.now() };
+      writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
+    });
+  }
+
+  /** Agents seen within `presence_active_minutes`, most recent first. */
+  activeAgents(): Array<{ agent: string; last_seen: string }> {
+    const cutoff = this.clock().getTime() - this.config().presence_active_minutes * 60_000;
+    return Object.entries(this.presence())
+      .filter(([, p]) => Date.parse(p.last_seen) >= cutoff)
+      .map(([agent, p]) => ({ agent, last_seen: p.last_seen }))
+      .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+  }
+
+  // ---------- locks ----------
+
+  private normPath(p: string): string {
+    const abs = path.resolve(this.work, p);
+    const rel = path.relative(this.work, abs).split(path.sep).join("/");
+    if (rel.startsWith("..")) throw new Error(`shift: path "${p}" is outside the project`);
+    return rel.replace(/\/+$/, "") || ".";
+  }
+
+  /** Live locks: unexpired, minus auto locks of agents that have gone silent (see presence_stale_minutes). */
+  private readLocks(): Lock[] {
+    const raw = readIfExists(this.p("locks.json"));
+    const now = this.clock().getTime();
+    const presence = this.presence();
+    const staleMs = this.config().presence_stale_minutes * 60_000;
+    const gone = (agent: string) => {
+      const seen = presence[agent]?.last_seen;
+      return seen !== undefined && now - Date.parse(seen) > staleMs;
+    };
+    return (raw ? (JSON.parse(raw) as Lock[]) : []).filter((l) => Date.parse(l.expires) > now && !(l.auto && gone(l.agent)));
+  }
+
+  locks(): Lock[] {
+    return this.readLocks();
+  }
+
+  private static covers(lockPath: string, target: string): boolean {
+    return lockPath === "." || target === lockPath || target.startsWith(lockPath + "/") || lockPath.startsWith(target + "/");
+  }
+
+  /**
+   * Locks held by agents other than `agent` that overlap any of `paths` in the same worktree.
+   * Agents in different git worktrees edit separate copies; their changes meet at merge time.
+   */
+  conflicts(agent: string, paths: string[]): Lock[] {
+    const targets = paths.map((p) => this.normPath(p));
+    return this.readLocks().filter(
+      (l) => l.agent !== agent && (l.worktree ?? this.root) === this.work && targets.some((t) => Store.covers(l.path, t)),
+    );
+  }
+
+  claim(
+    agent: string,
+    paths: string[],
+    reason: string,
+    ttlMinutes?: number,
+    opts: { auto?: boolean } = {},
+  ): { claimed: Lock[]; conflicts: Lock[] } {
+    this.init();
+    return withMutex(this.dir, () => {
+      const conflicts = this.conflicts(agent, paths);
+      if (conflicts.length) return { claimed: [], conflicts };
+      const ttl = ttlMinutes ?? this.config().lock_ttl_minutes;
+      const now = this.clock();
+      const targets = [...new Set(paths.map((p) => this.normPath(p)))];
+      const existing = this.readLocks();
+      // an explicit claim upgrades an auto lock; an auto claim never downgrades an explicit one
+      const explicit = new Set(existing.filter((l) => l.agent === agent && !l.auto).map((l) => l.path));
+      const kept = existing.filter((l) => !(l.agent === agent && targets.includes(l.path)));
+      const claimed: Lock[] = targets.map((t) => ({
+        path: t,
+        agent,
+        reason,
+        created: now.toISOString(),
+        expires: new Date(now.getTime() + ttl * 60_000).toISOString(),
+        ...(opts.auto && !explicit.has(t) ? { auto: true } : {}),
+        ...(this.work !== this.root ? { worktree: this.work } : {}),
+      }));
+      writeAtomic(this.p("locks.json"), JSON.stringify([...kept, ...claimed], null, 2));
+      // auto claims renew on every edit; logging each one would flood the log
+      const fresh = claimed.filter((l) => !opts.auto || !existing.some((e) => e.agent === agent && e.path === l.path));
+      if (fresh.length) this.log(agent, opts.auto ? "lock.auto" : "lock.claim", `${fresh.map((l) => l.path).join(", ")} (${reason})`);
+      return { claimed, conflicts: [] };
+    });
+  }
+
+  /** Release the given paths, or all of `agent`'s locks when none given. */
+  release(agent: string, paths?: string[], opts: { autoOnly?: boolean } = {}): Lock[] {
+    if (!this.initialized) return [];
+    return withMutex(this.dir, () => {
+      const targets = paths?.length ? paths.map((p) => this.normPath(p)) : undefined;
+      const all = this.readLocks();
+      const released = all.filter(
+        (l) => l.agent === agent && (!targets || targets.includes(l.path)) && (!opts.autoOnly || l.auto),
+      );
+      writeAtomic(this.p("locks.json"), JSON.stringify(all.filter((l) => !released.includes(l)), null, 2));
+      if (released.length) this.log(agent, "lock.release", released.map((l) => l.path).join(", "));
+      return released;
+    });
+  }
+}
