@@ -22,7 +22,8 @@ Other AI agents (Codex, Gemini, Cursor, other Claude sessions) work in this proj
 | A claim fails | Do not edit; `shift_note` kind `question` to the holder, or work elsewhere |
 | You make a choice others must respect | `shift_note` kind `decision` |
 | You find a hazard | `shift_note` kind `warning` |
-| You finish or stop | `shift_handover_create` with `tasks` (releases your locks) |
+| You finish a piece of work, or stop | `shift_handover_create` with `tasks`, on your own initiative: never wait for the user to ask (releases your locks) |
+| The turn-end check says the project changed | Write the handover right away; do not ask the user. Mention deleted files explicitly |
 | Deciding how closely to check an agent's claims | `shift_stats`: a high dispute rate means check everything |
 | Status says old items can be folded | `shift_compact`, write the updated summary, `shift_compact_commit` |
 

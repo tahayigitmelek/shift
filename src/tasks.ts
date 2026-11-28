@@ -1,4 +1,5 @@
 import { newId, withMutex, writeAtomic } from "./fsutil.js";
+import { agentOf } from "./identity.js";
 import { toDoc } from "./render.js";
 import type { Store } from "./store.js";
 import type { ClaimVerdict, Review, Task, TaskStatus } from "./types.js";
@@ -76,6 +77,7 @@ export function addTask(
   agent: string,
   input: { title: string; description?: string; depends_on?: string[]; owner?: string },
 ): Task {
+  agent = agentOf(agent);
   store.init();
   return withMutex(store.dir, () => {
     const deps = [...new Set(input.depends_on ?? [])];
@@ -103,6 +105,7 @@ export function addTask(
 
 /** Take a task: become its owner and set it to doing. Refuses tasks owned by others or with unmet deps. */
 export function takeTask(store: Store, agent: string, id: string, opts: { force?: boolean } = {}): Task {
+  agent = agentOf(agent);
   return withMutex(store.dir, () => {
     const t = getTask(store, id);
     if (!OPEN.includes(t.status)) throw new Error(`shift: task ${id} is ${t.status}`);
@@ -126,6 +129,7 @@ export function updateTask(
   id: string,
   patch: { status?: TaskStatus; owner?: string | null; note?: string; depends_on?: string[]; title?: string; description?: string },
 ): Task {
+  agent = agentOf(agent);
   return withMutex(store.dir, () => {
     const t = getTask(store, id);
     const changes: string[] = [];
@@ -165,6 +169,7 @@ export function updateTask(
 
 /** Record that handover `hoId` reports on these tasks. */
 export function linkHandover(store: Store, agent: string, hoId: string, ids: string[]): void {
+  agent = agentOf(agent);
   if (!ids.length) return;
   withMutex(store.dir, () => {
     for (const id of ids) {
@@ -192,7 +197,8 @@ export function reviewAndSync(
   id: string,
   input: { verdicts: ClaimVerdict[]; summary: string },
 ): { review: Review; reopened: Task[] } {
-  const review = store.reviewHandover(agent, id, input);
+  const review = store.reviewHandover(agent, id, input); // full actor: the own-handover check needs the session
+  agent = agentOf(agent);
   if (review.result !== "disputed") return { review, reopened: [] };
   const h = store.getHandover(id);
   const reopened = withMutex(store.dir, () =>

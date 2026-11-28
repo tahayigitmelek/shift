@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveAgent } from "./identity.js";
+import { agentOf, ownerLabel, resolveActor, sameActor } from "./identity.js";
+import { gitFingerprint, gitInfo } from "./git.js";
+import type { AutoHandoverMode } from "./types.js";
 import { openStore } from "./store.js";
 import { statusText } from "./summary.js";
 
@@ -30,6 +32,12 @@ interface HookInput {
   // Antigravity: camelCase payload, tool call nested, workspaces instead of cwd
   workspacePaths?: string[];
   toolCall?: { name?: string; args?: Record<string, unknown> };
+  /** UserPromptSubmit (Claude Code, Codex) */
+  prompt?: string;
+  /** Antigravity, every event */
+  lastUserInput?: string;
+  /** SessionStart: startup | resume | clear | compact | fork */
+  source?: string;
 }
 
 /** Map host-specific payloads onto the common fields. */
@@ -61,7 +69,8 @@ export function protocolHint(format: HookFormat): string {
     "This project uses shift for multi-agent handovers (MCP tools shift_*). " +
     "Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. " +
     `Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). ` +
-    "Before you stop: shift_handover_create with checkable claims and evidence. " +
+    "When you finish a piece of work, write shift_handover_create yourself, without waiting to be asked: checkable claims with evidence, and say so if you deleted files. " +
+    "If the project changed and nobody handed over, shift asks you at the end of the turn (or records a draft itself). " +
     "Record decisions with shift_note kind=decision."
   );
 }
@@ -71,8 +80,10 @@ export function sessionStart(agentName: string | undefined, rawInput: HookInput 
   const input = normalize(rawInput);
   const store = openStore(input.cwd ?? process.cwd());
   if (!store.initialized) return format === "antigravity" ? JSON.stringify({ injectSteps: [] }) : undefined;
-  const agent = resolveAgent(agentName);
+  const agent = resolveActor(agentName);
   store.touch(agent, 0);
+  // a new session measures its own changes from here; resume / compact / fork keep the old baseline
+  recordBaseline(store, agent, !input.source || input.source === "startup" || input.source === "clear");
   const context = `${protocolHint(format)}\n\n${statusText(store, agent)}`;
   // Gemini reads hookSpecificOutput.additionalContext; Claude Code and Codex also want hookEventName;
   // Antigravity injects steps into the conversation
@@ -115,7 +126,7 @@ function preToolUseDecision(agentName: string | undefined, input: HookInput, for
     .map((t) => path.resolve(cwd, t))
     .filter((abs) => !path.relative(store.work, abs).startsWith("..") && path.relative(store.dir, abs).split(path.sep)[0] === "..");
   if (!targets.length) return undefined;
-  const agent = resolveAgent(agentName);
+  const agent = resolveActor(agentName);
   store.touch(agent);
   const conflicts = store.conflicts(agent, targets);
   if (!conflicts.length) {
@@ -125,8 +136,8 @@ function preToolUseDecision(agentName: string | undefined, input: HookInput, for
   const rels = targets.map((t) => path.relative(store.work, t)).join(", ");
   const reason =
     `shift: ${rels} ${targets.length > 1 ? "overlap paths" : "is"} locked by ` +
-    conflicts.map((l) => `${l.agent} (${l.path}: ${l.reason}, until ${l.expires})`).join("; ") +
-    `. Coordinate with shift_note to=${conflicts[0].agent}, or wait for shift_release.`;
+    conflicts.map((l) => `${ownerLabel(l.agent, agent)} (${l.path}: ${l.reason}, until ${l.expires})`).join("; ") +
+    `. Coordinate with shift_note to=${agentOf(conflicts[0].agent)}, or wait for shift_release.`;
   if (format === "gemini") return JSON.stringify({ decision: "deny", reason });
   if (format === "antigravity") return JSON.stringify({ decision: mode === "ask" ? "ask" : "deny", reason });
   // Codex does not support "ask" yet: treat it as deny there
@@ -162,32 +173,125 @@ export function codexPreToolDeny(reason: string): string {
 }
 
 /** SessionEnd: drop the locks the edit hook took for this agent. Explicit claims stay. */
-export function sessionEnd(agentName: string | undefined, input: HookInput = readStdin()): string | undefined {
+export function sessionEnd(agentName: string | undefined, rawInput: HookInput = readStdin()): string | undefined {
+  const input = normalize(rawInput);
   const store = openStore(input.cwd ?? process.cwd());
-  if (store.initialized) store.release(resolveAgent(agentName), undefined, { autoOnly: true });
+  if (!store.initialized) return undefined;
+  const actor = resolveActor(agentName);
+  // leaving with work nobody described: record it before the session is gone
+  try {
+    if (store.config().auto_handover !== "off") {
+      const fp = gitFingerprint(store.work);
+      const baseline = store.presence()[actor]?.baseline_fp;
+      const handed = latestHandoverFingerprint(store);
+      const untouched = baseline ? baseline === fp : !gitInfo(store.work)?.dirty && handed === undefined;
+      if (fp && handed !== fp && !untouched) autoHandover(store, actor);
+    }
+  } finally {
+    store.release(actor, undefined, { autoOnly: true });
+  }
   return undefined;
 }
 
 /**
- * Stop (opt-in via remind_handover): when the agent still holds auto locks, it edited files and has
- * not written a handover since. Ask it once per remind_interval_minutes to write one if it is done.
+ * Turn end (Claude Code Stop, Codex Stop, Antigravity Stop, Gemini AfterAgent): if the project
+ * changed since the last handover, make sure a handover exists without the user asking.
+ *   auto_handover "ask": Claude Code is told to write one now (it can continue the turn);
+ *   other hosts, a second stop, or "draft": shift records a draft handover from git itself.
+ * Each working-tree state is handled once per session, and a session that handed over less than
+ * handover_interval_minutes ago is left alone (session end catches the rest).
  */
-export function stop(agentName: string | undefined, input: HookInput = readStdin()): string | undefined {
-  if (input.stop_hook_active) return undefined; // we already blocked once in this turn
+export function turnEnd(agentName: string | undefined, rawInput: HookInput = readStdin(), format: HookFormat = "claude"): string | undefined {
+  const input = normalize(rawInput);
   const store = openStore(input.cwd ?? process.cwd());
   if (!store.initialized) return undefined;
+  const actor = resolveActor(agentName);
+  store.touch(actor);
+  const prompt = (input.lastUserInput ?? "").trim();
+  if (prompt) store.setPresence(actor, { last_prompt: prompt.replace(/\s+/g, " ").slice(0, 300) });
   const cfg = store.config();
-  if (!cfg.remind_handover) return undefined;
-  const agent = resolveAgent(agentName);
-  const edited = store.locks().filter((l) => l.agent === agent && l.auto);
-  if (!edited.length) return undefined;
-  const last = store.presence()[agent]?.reminded_at;
-  if (last && Date.now() - Date.parse(last) < cfg.remind_interval_minutes * 60_000) return undefined;
-  store.markReminded(agent);
-  const files = edited.map((l) => l.path);
-  const reason =
-    `shift: you edited ${files.slice(0, 5).join(", ")}${files.length > 5 ? ` and ${files.length - 5} more` : ""} without a handover. ` +
-    "If this piece of work is finished or you are stopping, write one now with shift_handover_create (checkable claims with evidence). " +
-    "If you are only pausing for the user mid-task, say so in one line and stop.";
-  return JSON.stringify({ decision: "block", reason });
+  const mode: AutoHandoverMode = cfg.auto_handover;
+  if (mode === "off") return undefined;
+  const fp = gitFingerprint(store.work);
+  if (!fp) return undefined; // without git there is no reliable way to see what changed
+  if (latestHandoverFingerprint(store) === fp) return undefined; // already handed over
+  const baseline = store.presence()[actor]?.baseline_fp;
+  if (baseline === fp) return undefined; // nothing changed since this session started
+  if (!baseline && !gitInfo(store.work)?.dirty && latestHandoverFingerprint(store) === undefined) return undefined; // no reference: only act on uncommitted work
+  const me = store.presence()[actor];
+  if (me?.checked_fp === fp) return undefined; // this state was handled in an earlier stop
+  store.setPresence(actor, { checked_fp: fp });
+  const own = store
+    .listHandovers()
+    .filter((h) => sameActor(h.from, h.from_instance, actor))
+    .at(-1);
+  if (own && Date.now() - Date.parse(own.created) < cfg.handover_interval_minutes * 60_000) return undefined;
+  if (mode === "ask" && format === "claude" && !input.stop_hook_active) {
+    const g = gitInfo(store.work);
+    const changed = g?.files ?? [];
+    const deleted = g?.deleted ?? [];
+    const list = (xs: string[]) => xs.slice(0, 8).join(", ") + (xs.length > 8 ? ` and ${xs.length - 8} more` : "");
+    const reason =
+      `shift: the project changed since the last handover` +
+      (changed.length ? ` (changed: ${list(changed)}${deleted.length ? `; deleted: ${list(deleted)}` : ""})` : "") +
+      `. Write a handover now with shift_handover_create: one claim per finished item with evidence, plus not_done, next_steps and risks; ` +
+      `call it out explicitly if you deleted files. Do not ask the user first. If the work is still in progress, hand over what is done so far.`;
+    return JSON.stringify({ decision: "block", reason });
+  }
+  autoHandover(store, actor);
+  return undefined;
+}
+
+/**
+ * Remember the working-tree state a session starts from, so changes that were already there (or
+ * belong to an earlier session) are not attributed to it. `reset` at session start; otherwise only
+ * the first time (hosts without a session-start hook).
+ */
+function recordBaseline(store: ReturnType<typeof openStore>, actor: string, reset: boolean): void {
+  if (!reset && store.presence()[actor]?.baseline_fp) return;
+  const fp = gitFingerprint(store.work);
+  if (fp) store.setPresence(actor, { baseline_fp: fp, checked_fp: undefined });
+}
+
+/** Fingerprint recorded by the newest handover on the current branch, if any. */
+function latestHandoverFingerprint(store: ReturnType<typeof openStore>): string | undefined {
+  const branch = gitInfo(store.work)?.branch;
+  return store
+    .listHandovers()
+    .filter((h) => h.git?.fingerprint && (h.git.branch ?? "") === (branch ?? ""))
+    .at(-1)?.git?.fingerprint;
+}
+
+/** Draft handover written by shift from git, for work the agent did not describe. */
+export function autoHandover(store: ReturnType<typeof openStore>, actor: string) {
+  const prompt = store.presence()[actor]?.last_prompt;
+  return store.createHandover(actor, {
+    goal: prompt ? `Auto-recorded: ${prompt}` : "Auto-recorded work (the agent did not write a handover)",
+    not_done: ["shift recorded this from git because the agent did not write a handover. Nothing here was claimed or verified: review the diff before relying on it."],
+    risks: ["Changes in a shared working tree may include other sessions' work."],
+    keep_locks: true,
+    auto: true,
+  });
+}
+
+/** Claude Code Stop: turn-end handover check (the old remind_handover reminder is folded into it). */
+export function stop(agentName: string | undefined, input: HookInput = readStdin()): string | undefined {
+  return turnEnd(agentName, input, "claude");
+}
+
+/**
+ * Heartbeat for turn boundaries (prompt submitted, turn finished, agent invoked): an agent that only
+ * reads files or runs commands would otherwise look idle. Throttled by touch(); prints nothing.
+ */
+export function heartbeat(agentName: string | undefined, rawInput: HookInput = readStdin()): string | undefined {
+  const input = normalize(rawInput);
+  const store = openStore(input.cwd ?? process.cwd());
+  if (!store.initialized) return undefined;
+  const actor = resolveActor(agentName);
+  store.touch(actor);
+  recordBaseline(store, actor, false);
+  const prompt = (input.prompt ?? input.lastUserInput ?? "").trim();
+  // the prompt becomes the goal of an auto handover if the agent never writes one
+  if (prompt) store.setPresence(actor, { last_prompt: prompt.replace(/\s+/g, " ").slice(0, 300) });
+  return undefined;
 }

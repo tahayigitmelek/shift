@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
-import { ANTIGRAVITY_ALLOW, codexFailsClosed, codexPreToolDeny, type HookFormat, preToolUse, sessionEnd, sessionStart, stop } from "./hooks.js";
+import { ANTIGRAVITY_ALLOW, codexFailsClosed, codexPreToolDeny, heartbeat, type HookFormat, turnEnd, preToolUse, sessionEnd, sessionStart, stop } from "./hooks.js";
 import { hooksConfig, hooksConfigHint } from "./hooksconfig.js";
 import { agentStats, renderStats } from "./stats.js";
 import { resolveAgent } from "./identity.js";
@@ -38,6 +38,8 @@ Usage:
   shiftctl hook session-start --agent NAME [--format claude|gemini|codex]
   shiftctl hook pre-tool-use --agent NAME [--format claude|gemini|codex]
   shiftctl hook session-end --agent NAME
+  shiftctl hook heartbeat --agent NAME     mark the session alive, remember the prompt (turn start)
+  shiftctl hook turn-end --agent NAME      handover check at turn end (asks the agent or drafts one)
   shiftctl hook stop --agent NAME
 
 Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root.`;
@@ -185,6 +187,10 @@ async function main(argv: string[]): Promise<number> {
               ? preToolUse(agent, undefined, fmt)
               : rest[0] === "session-end"
                 ? sessionEnd(agent)
+                : rest[0] === "heartbeat"
+                  ? heartbeat(agent)
+                  : rest[0] === "turn-end"
+                    ? turnEnd(agent, undefined, fmt)
                 : rest[0] === "stop" && fmt === "claude"
                   ? stop(agent)
                   : undefined;

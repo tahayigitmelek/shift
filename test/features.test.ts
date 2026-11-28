@@ -443,3 +443,93 @@ describe("dashboard follows heartbeats", () => {
     expect(html).toContain("codex");
   });
 });
+
+describe("several sessions of the same AI", () => {
+  it("recognizes agent host processes, never our own launcher", async () => {
+    const { hostOf } = await import("../src/identity.js");
+    expect(hostOf("claude")).toBe("claude");
+    expect(hostOf("/Users/me/.local/bin/codex --yolo")).toBe("codex");
+    expect(hostOf("node /usr/local/lib/node_modules/@google/gemini-cli/bin/gemini")).toBe("gemini");
+    expect(hostOf("/Users/me/.local/bin/agy")).toBe("agy");
+    expect(hostOf("node /Users/me/.claude/plugins/marketplaces/shift/dist/shiftctl.mjs mcp")).toBeUndefined();
+    expect(hostOf("sh /Users/me/.claude/plugins/marketplaces/shift/antigravity/scripts/shift mcp")).toBeUndefined();
+    expect(hostOf("/bin/zsh -c source x")).toBeUndefined();
+  });
+
+  it("two Claude sessions lock against each other, not against themselves", () => {
+    expect(store.claim("claude#100", ["src/a.ts"], "editing").claimed).toHaveLength(1);
+    expect(store.conflicts("claude#100", ["src/a.ts"])).toHaveLength(0);
+    expect(store.conflicts("claude#200", ["src/a.ts"])).toHaveLength(1);
+    expect(store.claim("claude#200", ["src/a.ts"], "x").conflicts).toHaveLength(1);
+    store.claim("claude#200", ["src/b.ts"], "editing");
+    expect(store.release("claude#100").map((l) => l.path)).toEqual(["src/a.ts"]);
+    expect(store.locks().map((l) => l.agent)).toEqual(["claude#200"]);
+  });
+
+  it("a lock without a session (older versions, Windows) belongs to every session of that agent", () => {
+    store.claim("claude", ["src/a.ts"], "legacy");
+    expect(store.conflicts("claude#100", ["src/a.ts"])).toHaveLength(0);
+    expect(store.conflicts("codex#300", ["src/a.ts"])).toHaveLength(1);
+  });
+
+  it("one Claude session can hand over to another and get reviewed by it", () => {
+    const h = store.createHandover("claude#100", { goal: "g", done: [{ text: "x" }] });
+    expect(store.getHandover(h.id)).toMatchObject({ from: "claude", from_instance: "100" });
+    expect(store.pendingFor("claude#100")).toEqual([]);
+    expect(store.pendingFor("claude#200").map((x) => x.id)).toEqual([h.id]);
+    expect(() => store.ackHandover("claude#100", h.id)).toThrow(/own/);
+    expect(store.ackHandover("claude#200", h.id)).toMatchObject({ acked_by: "claude", acked_instance: "200" });
+    expect(store.reviewHandover("claude#200", h.id, { verdicts: [{ claim: 0, verdict: "confirmed" }], summary: "" }).reviewer).toBe("claude");
+  });
+
+  it("labels sessions only when there are several", async () => {
+    const { actorLabels } = await import("../src/identity.js");
+    const l = actorLabels(["claude#200", "claude#100", "codex#5"]);
+    expect([l.get("claude#100"), l.get("claude#200"), l.get("codex#5")]).toEqual(["claude #1", "claude #2", "codex"]);
+  });
+
+  it("hooks pick up the session from the host process (SHIFT_INSTANCE here) and the dashboard shows both", async () => {
+    const { preToolUse } = await import("../src/hooks.js");
+    const { renderDashboard } = await import("../src/dashboard.js");
+    const edit = (inst: string) => {
+      process.env.SHIFT_INSTANCE = inst;
+      try {
+        return preToolUse("claude-code", { cwd: root, tool_name: "Edit", tool_input: { file_path: path.join(root, "src/a.ts") } });
+      } finally {
+        process.env.SHIFT_INSTANCE = "";
+      }
+    };
+    expect(edit("100")).toBeUndefined();
+    const out = JSON.parse(edit("200")!);
+    expect(out.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain("claude (another session)");
+    const html = renderDashboard(store);
+    expect(html).toContain("claude #1");
+    expect(html).toContain("claude #2");
+  });
+});
+
+describe("heartbeats at turn boundaries", () => {
+  it("heartbeat marks the session alive and re-renders an open dashboard; silent elsewhere", async () => {
+    const { heartbeat, stop } = await import("../src/hooks.js");
+    const { writeDashboard, dashboardPath } = await import("../src/dashboard.js");
+    writeDashboard(store);
+    expect(heartbeat("codex", { cwd: root })).toBeUndefined();
+    expect(store.presence().codex).toBeDefined();
+    expect(fs.readFileSync(dashboardPath(store), "utf8")).toContain("codex");
+    heartbeat("antigravity", { workspacePaths: [root] });
+    expect(store.presence().antigravity).toBeDefined();
+    stop("claude-code", { cwd: root });
+    expect(store.presence().claude).toBeDefined();
+    const bare = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shift-hb-")));
+    expect(heartbeat("codex", { cwd: bare })).toBeUndefined();
+    expect(fs.existsSync(path.join(bare, ".shift"))).toBe(false);
+  });
+
+  it("every host config wires a heartbeat", async () => {
+    const { hooksConfig } = await import("../src/hooksconfig.js");
+    expect(JSON.parse(hooksConfig("codex", "/x")).hooks.UserPromptSubmit[0].hooks[0].command).toContain("hook heartbeat");
+    expect(JSON.parse(hooksConfig("gemini", "/x")).hooks.BeforeAgent[0].hooks[0].command).toContain("hook heartbeat");
+    expect(JSON.parse(hooksConfig("antigravity", "/x")).shift.PreInvocation[0].command).toContain("hook heartbeat");
+  });
+});

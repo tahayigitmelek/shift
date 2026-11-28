@@ -1,6 +1,7 @@
 import type { GitInfo } from "./git.js";
 
-export type HandoverStatus = "open" | "acked" | "verified" | "partial" | "disputed";
+export type HandoverStatus = "open" | "acked" | "verified" | "partial" | "disputed" | "superseded";
+export type AutoHandoverMode = "ask" | "draft" | "off";
 export type Verdict = "confirmed" | "disputed" | "unverified";
 export type NoteKind = "note" | "decision" | "question" | "answer" | "warning";
 export type LockMode = "deny" | "ask" | "off";
@@ -15,10 +16,13 @@ export interface Claim {
 export interface Handover {
   id: string;
   from: string;
+  /** Session of the author (host PID), so another session of the same AI can take it over. */
+  from_instance?: string;
   to: string; // agent id or "any"
   status: HandoverStatus;
   created: string;
   acked_by?: string;
+  acked_instance?: string;
   acked_at?: string;
   goal: string;
   done: Claim[];
@@ -30,6 +34,10 @@ export interface Handover {
   git?: GitInfo;
   tasks?: string[];
   reviews: string[];
+  /** Written by shift itself because the agent did not describe its work. */
+  auto?: boolean;
+  /** A later handover from the same session replaced this one before anyone took it. */
+  superseded_by?: string;
 }
 
 export interface ClaimVerdict {
@@ -51,6 +59,7 @@ export interface Review {
 export interface Note {
   id: string;
   author: string;
+  author_instance?: string;
   kind: NoteKind;
   to?: string;
   text: string;
@@ -84,6 +93,8 @@ export interface Config {
   presence_stale_minutes: number;
   remind_handover: boolean;
   remind_interval_minutes: number;
+  auto_handover: AutoHandoverMode;
+  handover_interval_minutes: number;
   worktree_dir: string;
   notify: boolean;
   notify_command: string[];
@@ -114,6 +125,12 @@ export interface Task {
 export interface Presence {
   last_seen: string;
   reminded_at?: string;
+  /** Last prompt the user gave this session (truncated), used as the goal of auto handovers. */
+  last_prompt?: string;
+  /** Working-tree fingerprint the turn-end check last handled for this session. */
+  checked_fp?: string;
+  /** Working-tree fingerprint when this session started: its own changes are measured from here. */
+  baseline_fp?: string;
 }
 
 export interface Event {

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { resolveAgent } from "./identity.js";
+import { ownerLabel, resolveActor, sameActor } from "./identity.js";
 import { handoverLine, noteLine, renderHandover, renderNote, renderReview } from "./render.js";
 import { fileURLToPath } from "node:url";
 import { gitToplevel } from "./git.js";
@@ -44,7 +44,7 @@ function guard<A>(fn: (args: A) => string): (args: A) => ToolResult {
   };
 }
 
-const lockLine = (l: Lock) => `${l.path} — ${l.agent}: ${l.reason} (until ${l.expires})`;
+const lockLine = (l: Lock, viewer = "") => `${l.path} — ${ownerLabel(l.agent, viewer)}: ${l.reason} (until ${l.expires})`;
 
 /**
  * @param rootsFallback the server started outside any project (desktop apps often spawn it in / or
@@ -53,7 +53,8 @@ const lockLine = (l: Lock) => `${l.path} — ${l.agent}: ${l.reason} (until ${l.
 export function createServer(initialStore: Store, agentOverride?: string, opts: { rootsFallback?: boolean } = {}): McpServer {
   let store = initialStore;
   const server = new McpServer({ name: "shift", version: VERSION });
-  const agent = () => agentOverride ?? resolveAgent(server.server.getClientVersion()?.name);
+  // actor = agent name + session (host PID), e.g. "claude#1471"; records keep the plain agent name
+  const agent = () => agentOverride ?? resolveActor(server.server.getClientVersion()?.name);
   // every tool call doubles as a heartbeat; presence must never make a tool fail
   let ready: Promise<void> = Promise.resolve();
   if (opts.rootsFallback) {
@@ -184,7 +185,7 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
       description: "List handovers. By default only those waiting for you.",
       inputSchema: {
         scope: z.enum(["pending", "all", "mine"]).optional().describe("pending (default): waiting for you; mine: ones you wrote; all."),
-        status: z.array(z.enum(["open", "acked", "verified", "partial", "disputed"])).optional(),
+        status: z.array(z.enum(["open", "acked", "verified", "partial", "disputed", "superseded"])).optional(),
         limit: z.number().int().positive().optional(),
       },
     },
@@ -194,8 +195,8 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
         scope === "all"
           ? store.listHandovers({ status: status as HandoverStatus[] | undefined })
           : scope === "mine"
-            ? store.listHandovers({ status: status as HandoverStatus[] | undefined }).filter((h) => h.from === me)
-            : store.pendingFor(me).filter((h) => !status || status.includes(h.status));
+            ? store.listHandovers({ status: status as HandoverStatus[] | undefined }).filter((h) => sameActor(h.from, h.from_instance, me))
+            : store.pendingFor(me).filter((h) => !status || (status as string[]).includes(h.status));
       if (limit) hs = hs.slice(-limit);
       return hs.length ? hs.map(handoverLine).join("\n") : "No handovers.";
     }),
@@ -465,8 +466,8 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
     g(({ paths, reason, ttl_minutes }) => {
       const { claimed, conflicts } = store.claim(agent(), paths, reason, ttl_minutes);
       if (conflicts.length)
-        throw new Error(`Not claimed. Held by other agents:\n${conflicts.map(lockLine).join("\n")}\nCoordinate with shift_note (to=<agent>).`);
-      return `Claimed:\n${claimed.map(lockLine).join("\n")}`;
+        throw new Error(`Not claimed. Held by other agents:\n${conflicts.map((l) => lockLine(l, agent())).join("\n")}\nCoordinate with shift_note (to=<agent>).`);
+      return `Claimed:\n${claimed.map((l) => lockLine(l, agent())).join("\n")}`;
     }),
   );
 
@@ -484,7 +485,7 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
     { description: "Check whether paths are locked by another agent.", inputSchema: { paths: z.array(z.string()).min(1) } },
     g(({ paths }) => {
       const c = store.conflicts(agent(), paths);
-      return c.length ? `Locked by others:\n${c.map(lockLine).join("\n")}` : "Free.";
+      return c.length ? `Locked by others:\n${c.map((l) => lockLine(l, agent())).join("\n")}` : "Free.";
     }),
   );
 

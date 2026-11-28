@@ -73,6 +73,10 @@ writeFileSync(
     {
       shift: {
         SessionStart: [{ type: "command", command: hook("session-start"), timeout: 10 }],
+        // heartbeat each invocation, so an agent that only reads or runs commands stays "active"
+        PreInvocation: [{ type: "command", command: hook("heartbeat"), timeout: 10 }],
+        // turn end: records a draft handover when the project changed and nobody handed over
+        Stop: [{ type: "command", command: hook("turn-end"), timeout: 15 }],
         PreToolUse: [
           {
             matcher: "write_to_file|replace_file_content|multi_replace_file_content",

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import path from "node:path";
 
 export interface GitInfo {
@@ -11,11 +12,17 @@ export interface GitInfo {
   base?: string;
   dirty: boolean;
   files: string[];
+  /** Uncommitted deletions, listed separately so a reviewer notices them. */
+  deleted?: string[];
+  /** Identity of the working-tree state (HEAD + status + diff); equal fingerprints = nothing new. */
+  fingerprint?: string;
 }
 
-function git(cwd: string, args: string[]): string | undefined {
+function git(cwd: string, args: string[], raw = false): string | undefined {
   try {
-    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const out = execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    // porcelain status lines start with a space for unstaged changes: only trim the end there
+    return raw ? out.replace(/\s+$/, "") : out.trim();
   } catch {
     return undefined;
   }
@@ -40,13 +47,28 @@ export function runGit(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
+/**
+ * Fingerprint of the working tree: changes whenever a commit lands, a file is added, modified or
+ * deleted, or a modified file changes again. Undefined outside git.
+ */
+export function gitFingerprint(cwd: string): string | undefined {
+  if (git(cwd, ["rev-parse", "--is-inside-work-tree"]) !== "true") return undefined;
+  const parts = [
+    git(cwd, ["rev-parse", "HEAD"]) ?? "no-head",
+    // .shift/ is shift's own bookkeeping: writing a handover must not count as a project change
+    git(cwd, ["status", "--porcelain", "--untracked-files=all", "--", ".", ":(exclude).shift"]) ?? "",
+    git(cwd, ["diff", "HEAD", "--", ".", ":(exclude).shift"]) ?? git(cwd, ["diff"]) ?? "",
+  ];
+  return crypto.createHash("sha1").update(parts.join("\0")).digest("hex").slice(0, 16);
+}
+
 /** Git state of the repo; `base` is the HEAD recorded by the previous handover, if any. */
 export function gitInfo(cwd: string, base?: string): GitInfo | undefined {
   if (git(cwd, ["rev-parse", "--is-inside-work-tree"]) !== "true") return undefined;
   const head = git(cwd, ["rev-parse", "HEAD"]);
   // symbolic-ref also works in a repo without commits; rev-parse covers detached HEAD
   const branch = gitBranch(cwd);
-  const porcelain = git(cwd, ["status", "--porcelain", "--untracked-files=all"]) ?? "";
+  const porcelain = git(cwd, ["status", "--porcelain", "--untracked-files=all"], true) ?? "";
   const uncommitted = porcelain
     .split("\n")
     .filter(Boolean)
@@ -59,6 +81,11 @@ export function gitInfo(cwd: string, base?: string): GitInfo | undefined {
     commits = (git(cwd, ["log", "--oneline", "--no-decorate", "-n", "30", `${base}..${head}`]) ?? "").split("\n").filter(Boolean);
   }
   const files = [...new Set([...committed, ...uncommitted])].filter((f) => !f.startsWith(".shift/")).sort();
+  const deleted = porcelain
+    .split("\n")
+    .filter((l) => /^( D|D |DD)/.test(l))
+    .map((l) => l.slice(3).replace(/^"|"$/g, ""))
+    .filter((f) => !f.startsWith(".shift/"));
   const top = gitToplevel(cwd);
   const main = gitMainWorktree(cwd);
   return {
@@ -69,5 +96,7 @@ export function gitInfo(cwd: string, base?: string): GitInfo | undefined {
     dirty: uncommitted.length > 0,
     files,
     ...(commits.length ? { commits } : {}),
+    ...(deleted.length ? { deleted } : {}),
+    fingerprint: gitFingerprint(cwd),
   };
 }

@@ -28,7 +28,10 @@ export function renderHandover(h: Handover): string {
       (g.dirty ? ", uncommitted changes" : "") +
       (g.worktree ? `, worktree \`${g.worktree}\`` : "")
     : "no git";
-  const ack = h.acked_by ? `, acked by **${h.acked_by}** at ${h.acked_at}` : "";
+  const ack =
+    (h.acked_by ? `, acked by **${h.acked_by}** at ${h.acked_at}` : "") +
+    (h.auto ? ", auto-recorded by shift" : "") +
+    (h.superseded_by ? `, superseded by ${h.superseded_by}` : "");
   return [
     `# Handover ${h.id}`,
     `**${h.from}** → **${h.to}** · ${h.created} · status **${h.status}**${ack}`,
@@ -40,6 +43,7 @@ export function renderHandover(h: Handover): string {
     `## Risks / gotchas\n${list(h.risks)}`,
     `## Verification run\n${list(h.verification)}`,
     `## Files touched\n${list(h.files.map((f) => `\`${f}\``))}`,
+    g?.deleted?.length ? `## Deleted\n${list(g.deleted.map((f) => `\`${f}\``))}` : "",
     g?.commits?.length ? `## Commits\n${list(g.commits.map((c) => `\`${c}\``))}` : "",
     h.tasks?.length ? `## Tasks\n${list(h.tasks)}` : "",
     h.reviews.length ? `## Reviews\n${list(h.reviews)}` : "",

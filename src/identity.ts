@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
 const KNOWN: Array<[RegExp, string]> = [
   [/claude/, "claude"],
   [/codex/, "codex"],
@@ -27,4 +30,88 @@ export function resolveAgent(name?: string, env: NodeJS.ProcessEnv = process.env
   if (fromEnv) return fromEnv;
   if (name && name.trim()) return normalizeAgent(name);
   return "unknown";
+}
+
+/*
+ * Instances: several sessions of the same AI (two Claude Code windows, two agy terminals) share an
+ * agent name but must not share locks or count as one agent. The MCP server and the hooks of one
+ * session run under the same host process, so the nearest host ancestor's PID is a stable,
+ * per-session instance id that both sides find independently.
+ */
+
+const HOSTS = new Set(["claude", "codex", "agy", "antigravity", "gemini", "cursor", "windsurf", "zed", "code", "cline"]);
+const RUNTIMES = new Set(["node", "bun", "deno", "python", "python3"]);
+
+/** Host name for a process command line, or undefined if it is not an agent host. */
+export function hostOf(command: string): string | undefined {
+  if (/shiftctl|scripts\/shift\b/.test(command)) return undefined; // our own launcher / bundle
+  const argv = command.trim().split(/\s+/);
+  let exe = path.basename(argv[0] ?? "").replace(/^-/, "").toLowerCase();
+  if (RUNTIMES.has(exe)) exe = path.basename(argv[1] ?? "").replace(/\.(m?js|cjs|ts|py)$/, "").toLowerCase();
+  return HOSTS.has(exe) ? exe : undefined;
+}
+
+let cachedInstance: string | null | undefined;
+
+/** PID of the nearest agent host process above us, or undefined (no ps, Windows, unknown host). */
+export function detectInstance(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (env.SHIFT_INSTANCE !== undefined) return env.SHIFT_INSTANCE || undefined;
+  if (cachedInstance !== undefined) return cachedInstance ?? undefined;
+  cachedInstance = null;
+  if (process.platform === "win32") return undefined;
+  let pid = process.ppid;
+  for (let i = 0; i < 12 && pid > 1; i++) {
+    let line: string;
+    try {
+      line = execFileSync("ps", ["-o", "ppid=,command=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      return undefined;
+    }
+    const m = /^(\d+)\s+(.*)$/.exec(line);
+    if (!m) return undefined;
+    if (hostOf(m[2])) {
+      cachedInstance = String(pid);
+      return cachedInstance;
+    }
+    pid = Number(m[1]);
+  }
+  return undefined;
+}
+
+/** Actor id used for locks and presence: "claude#1471", or just "claude" without an instance. */
+export function resolveActor(name?: string, env: NodeJS.ProcessEnv = process.env): string {
+  const agent = resolveAgent(name, env);
+  const inst = detectInstance(env);
+  return inst ? `${agent}#${inst}` : agent;
+}
+
+export const agentOf = (actor: string) => actor.split("#")[0];
+export const instanceOf = (actor: string): string | undefined => actor.split("#")[1];
+
+/** Same session: same agent and, when both sides know it, the same instance. */
+export function sameActor(agentA: string, instA: string | undefined, actorB: string): boolean {
+  if (agentA !== agentOf(actorB)) return false;
+  const instB = instanceOf(actorB);
+  return !instA || !instB || instA === instB;
+}
+
+/**
+ * Display labels for actor ids: "claude" when one session of that agent is known, "claude #1",
+ * "claude #2" (in PID order) when there are several.
+ */
+export function actorLabels(actors: string[]): Map<string, string> {
+  const byAgent = new Map<string, string[]>();
+  for (const a of new Set(actors)) byAgent.set(agentOf(a), [...(byAgent.get(agentOf(a)) ?? []), a]);
+  const out = new Map<string, string>();
+  for (const [agent, list] of byAgent) {
+    list.sort((x, y) => Number(instanceOf(x) ?? 0) - Number(instanceOf(y) ?? 0));
+    list.forEach((a, i) => out.set(a, list.length > 1 ? `${agent} #${i + 1}` : agent));
+  }
+  return out;
+}
+
+/** Who holds a lock, as seen by `viewer`: "codex", or "claude (another session)" for a sibling. */
+export function ownerLabel(lockAgent: string, viewer: string): string {
+  const name = agentOf(lockAgent);
+  return name === agentOf(viewer) ? `${name} (another session)` : name;
 }

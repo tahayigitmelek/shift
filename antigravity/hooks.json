@@ -7,6 +7,20 @@
         "timeout": 10
       }
     ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./scripts/shift hook heartbeat --agent antigravity --format antigravity",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./scripts/shift hook turn-end --agent antigravity --format antigravity",
+        "timeout": 15
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "write_to_file|replace_file_content|multi_replace_file_content",

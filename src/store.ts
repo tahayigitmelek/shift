@@ -3,6 +3,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { newId, readIfExists, withMutex, writeAtomic } from "./fsutil.js";
 import { gitBranch, gitInfo, gitMainWorktree, gitToplevel } from "./git.js";
+import { agentOf, instanceOf, sameActor } from "./identity.js";
 import { refreshDashboardIfOpen } from "./dashboard.js";
 import { notificationFor, sendNotification } from "./notify.js";
 import { fromDoc, renderHandover, renderNote, renderReview, toDoc } from "./render.js";
@@ -30,8 +31,11 @@ export const DEFAULT_CONFIG: Config = {
   compact_threshold: 20,
   presence_active_minutes: 10,
   presence_stale_minutes: 20,
+  // retired: folded into auto_handover; kept so old config files still parse
   remind_handover: false,
   remind_interval_minutes: 60,
+  auto_handover: "ask",
+  handover_interval_minutes: 15,
   worktree_dir: "../{repo}.worktrees",
   notify: false,
   notify_command: [],
@@ -42,7 +46,10 @@ const CONFIG_HEADER = `# lock_mode: deny | ask | off      how the edit hook trea
 # verify_allow: [npm test, ...]   command prefixes shift_verify may run by itself; others are only listed
 # compact_threshold: N            suggest compaction when this many reviewed handovers/notes pile up
 # presence_stale_minutes: N       auto locks of an agent silent this long are dropped
-# remind_handover: true | false   Claude Code Stop hook reminds an agent holding edits to write a handover
+# auto_handover: ask | draft | off   at turn end, when the project changed since the last handover:
+#                                 ask = tell the agent to write one (Claude Code), others get a draft;
+#                                 draft = shift records a draft handover itself; off = nothing
+# handover_interval_minutes: N    ask a session at most this often; session end catches the rest
 # worktree_dir: path              where shiftctl worktree add creates worktrees ({repo} = project folder)
 # notify: true | false            desktop notification on handovers, disputes, questions, warnings, notes to human
 # notify_command: [ntfy, publish, my-topic]   custom notifier; title and message are appended as arguments
@@ -83,6 +90,8 @@ export interface CreateHandoverInput {
   tasks?: string[];
   /** Keep your locks after the handover (default: release them). */
   keep_locks?: boolean;
+  /** Recorded by shift because the agent did not write a handover. */
+  auto?: boolean;
 }
 
 export interface AddNoteInput {
@@ -137,7 +146,7 @@ export class Store {
   // ---------- events ----------
 
   log(agent: string, type: string, summary: string, ref?: string): void {
-    const ev: Event = { ts: this.now(), agent, type, ref, summary };
+    const ev: Event = { ts: this.now(), agent: agentOf(agent), type, ref, summary };
     fs.appendFileSync(this.p("log.jsonl"), JSON.stringify(ev) + "\n");
     refreshDashboardIfOpen(this);
     const cfg = this.config();
@@ -190,7 +199,8 @@ export class Store {
       const files = [...new Set([...(input.files ?? []), ...(git?.files ?? [])])].sort();
       const h: Handover = {
         id: newId("ho", this.clock()),
-        from: agent,
+        from: agentOf(agent),
+        ...(instanceOf(agent) ? { from_instance: instanceOf(agent) } : {}),
         to: input.to?.trim() || "any",
         status: "open",
         created: this.now(),
@@ -204,8 +214,18 @@ export class Store {
         ...(input.tasks?.length ? { tasks: input.tasks } : {}),
         ...(git ? { git } : {}),
         reviews: [],
+        ...(input.auto ? { auto: true } : {}),
       };
       this.writeHandover(h);
+      // one live handover per session: an unclaimed earlier one from the same session on the same
+      // branch is replaced, so the pending list does not fill up with stale snapshots
+      for (const old of this.listHandovers({ status: ["open"] })) {
+        if (old.id === h.id || !sameActor(old.from, old.from_instance, agent)) continue;
+        if (old.from_instance !== h.from_instance || old.to !== h.to || (old.git?.branch ?? "") !== (h.git?.branch ?? "")) continue;
+        old.status = "superseded";
+        old.superseded_by = h.id;
+        this.writeHandover(old);
+      }
       this.log(agent, "handover.create", `→ ${h.to}: ${h.goal.split("\n")[0]}`, h.id);
       return h;
     });
@@ -217,7 +237,8 @@ export class Store {
     return this.readAll<Handover>("handovers").filter(
       (h) =>
         (!filter.status || filter.status.includes(h.status)) &&
-        (!filter.for || (h.from !== filter.for && (h.to === "any" || h.to === filter.for))),
+        (!filter.for ||
+          (!sameActor(h.from, h.from_instance, filter.for) && (h.to === "any" || h.to === agentOf(filter.for)))),
     );
   }
 
@@ -228,19 +249,20 @@ export class Store {
   /** Handovers waiting for `agent`: addressed to it (or any), not its own, not yet reviewed. */
   pendingFor(agent: string): Handover[] {
     return this.listHandovers({ for: agent, status: ["open", "acked"] }).filter(
-      (h) => h.status === "open" || h.acked_by === agent,
+      (h) => h.status === "open" || (!!h.acked_by && sameActor(h.acked_by, h.acked_instance, agent)),
     );
   }
 
   ackHandover(agent: string, id: string): Handover {
     return withMutex(this.dir, () => {
       const h = this.getHandover(id);
-      if (h.from === agent) throw new Error("shift: cannot ack your own handover");
-      if (h.status !== "open" && h.acked_by !== agent)
+      if (sameActor(h.from, h.from_instance, agent)) throw new Error("shift: cannot ack your own handover");
+      if (h.status !== "open" && !(h.acked_by && sameActor(h.acked_by, h.acked_instance, agent)))
         throw new Error(`shift: handover ${id} is already ${h.status}${h.acked_by ? ` (by ${h.acked_by})` : ""}`);
       if (h.status === "open") {
         h.status = "acked";
-        h.acked_by = agent;
+        h.acked_by = agentOf(agent);
+        if (instanceOf(agent)) h.acked_instance = instanceOf(agent);
         h.acked_at = this.now();
         this.writeHandover(h);
         this.log(agent, "handover.ack", `took over from ${h.from}`, h.id);
@@ -252,7 +274,7 @@ export class Store {
   reviewHandover(agent: string, id: string, input: { verdicts: ClaimVerdict[]; summary: string }): Review {
     return withMutex(this.dir, () => {
       const h = this.getHandover(id);
-      if (h.from === agent) throw new Error("shift: cannot review your own handover");
+      if (sameActor(h.from, h.from_instance, agent)) throw new Error("shift: cannot review your own handover");
       for (const v of input.verdicts) {
         if (!Number.isInteger(v.claim) || v.claim < 0 || v.claim >= h.done.length)
           throw new Error(`shift: claim index ${v.claim} out of range (handover has ${h.done.length} claims)`);
@@ -268,7 +290,7 @@ export class Store {
       const r: Review = {
         id: newId("rv", this.clock()),
         handover: id,
-        reviewer: agent,
+        reviewer: agentOf(agent),
         created: this.now(),
         result,
         summary: input.summary,
@@ -278,7 +300,8 @@ export class Store {
       h.status = result;
       h.reviews.push(r.id);
       if (!h.acked_by) {
-        h.acked_by = agent;
+        h.acked_by = agentOf(agent);
+        if (instanceOf(agent)) h.acked_instance = instanceOf(agent);
         h.acked_at = this.now();
       }
       this.writeHandover(h);
@@ -298,7 +321,8 @@ export class Store {
     this.init();
     const n: Note = {
       id: newId("nt", this.clock()),
-      author: agent,
+      author: agentOf(agent),
+      ...(instanceOf(agent) ? { author_instance: instanceOf(agent) } : {}),
       kind: input.kind ?? "note",
       ...(input.to ? { to: input.to } : {}),
       text: input.text,
@@ -319,7 +343,10 @@ export class Store {
 
   unreadFor(agent: string): Note[] {
     return this.readAll<Note>("notes").filter(
-      (n) => (n.to === agent || n.to === "all") && n.author !== agent && !n.read_by.includes(agent),
+      (n) =>
+        (n.to === agentOf(agent) || n.to === "all") &&
+        !sameActor(n.author, n.author_instance, agent) &&
+        !n.read_by.includes(agentOf(agent)),
     );
   }
 
@@ -328,7 +355,7 @@ export class Store {
     return withMutex(this.dir, () => {
       const unread = this.unreadFor(agent);
       for (const n of unread) {
-        n.read_by.push(agent);
+        n.read_by.push(agentOf(agent));
         writeAtomic(this.p("notes", `${n.id}.md`), toDoc(n, renderNote(n)));
       }
       return unread;
@@ -414,6 +441,16 @@ export class Store {
     refreshDashboardIfOpen(this);
   }
 
+  /** Merge fields into this actor's presence record (prompt, checked fingerprint). */
+  setPresence(agent: string, patch: Partial<Presence>): void {
+    if (!this.initialized) return;
+    withMutex(this.dir, () => {
+      const all = this.presence();
+      all[agent] = { ...all[agent], last_seen: all[agent]?.last_seen ?? this.now(), ...patch };
+      writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
+    });
+  }
+
   markReminded(agent: string): void {
     withMutex(this.dir, () => {
       const all = this.presence();
@@ -457,6 +494,11 @@ export class Store {
     return this.readLocks();
   }
 
+  /** A lock belongs to this actor: same agent and same session (locks without a session match any). */
+  static mine(l: Lock, actor: string): boolean {
+    return sameActor(agentOf(l.agent), instanceOf(l.agent), actor);
+  }
+
   private static covers(lockPath: string, target: string): boolean {
     return lockPath === "." || target === lockPath || target.startsWith(lockPath + "/") || lockPath.startsWith(target + "/");
   }
@@ -468,7 +510,7 @@ export class Store {
   conflicts(agent: string, paths: string[]): Lock[] {
     const targets = paths.map((p) => this.normPath(p));
     return this.readLocks().filter(
-      (l) => l.agent !== agent && (l.worktree ?? this.root) === this.work && targets.some((t) => Store.covers(l.path, t)),
+      (l) => !Store.mine(l, agent) && (l.worktree ?? this.root) === this.work && targets.some((t) => Store.covers(l.path, t)),
     );
   }
 
@@ -488,8 +530,8 @@ export class Store {
       const targets = [...new Set(paths.map((p) => this.normPath(p)))];
       const existing = this.readLocks();
       // an explicit claim upgrades an auto lock; an auto claim never downgrades an explicit one
-      const explicit = new Set(existing.filter((l) => l.agent === agent && !l.auto).map((l) => l.path));
-      const kept = existing.filter((l) => !(l.agent === agent && targets.includes(l.path)));
+      const explicit = new Set(existing.filter((l) => Store.mine(l, agent) && !l.auto).map((l) => l.path));
+      const kept = existing.filter((l) => !(Store.mine(l, agent) && targets.includes(l.path)));
       const claimed: Lock[] = targets.map((t) => ({
         path: t,
         agent,
@@ -514,7 +556,7 @@ export class Store {
       const targets = paths?.length ? paths.map((p) => this.normPath(p)) : undefined;
       const all = this.readLocks();
       const released = all.filter(
-        (l) => l.agent === agent && (!targets || targets.includes(l.path)) && (!opts.autoOnly || l.auto),
+        (l) => Store.mine(l, agent) && (!targets || targets.includes(l.path)) && (!opts.autoOnly || l.auto),
       );
       writeAtomic(this.p("locks.json"), JSON.stringify(all.filter((l) => !released.includes(l)), null, 2));
       if (released.length) this.log(agent, "lock.release", released.map((l) => l.path).join(", "));

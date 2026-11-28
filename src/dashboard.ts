@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { writeAtomic } from "./fsutil.js";
+import { actorLabels, agentOf } from "./identity.js";
 import { icon, type IconName, MARK, pixelSvg, wordmark } from "./pixel.js";
 import { agentStats } from "./stats.js";
 import type { Store } from "./store.js";
@@ -33,6 +34,8 @@ const TONE: Record<string, Tone> = {
   decision: "done",
   disputed: "error",
   blocked: "error",
+  superseded: "idle",
+  auto: "idle",
   warning: "error",
 };
 
@@ -71,14 +74,14 @@ function handoverCard(h: Handover, reviews: Map<string, Review>): string {
     .join(" · ");
   const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c) => c.text), ...(h.tasks ?? [])].join(" ").toLowerCase();
   return `<details class="card ho" data-id="${esc(h.id)}" data-status="${esc(h.status)}" data-text="${esc(search)}">
-<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> → <b>${esc(h.to)}</b></span><span class="goal">${esc(
+<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}${h.auto ? tag("auto") : ""}<span class="who"><b>${esc(h.from)}</b> → <b>${esc(h.to)}</b></span><span class="goal">${esc(
     h.goal.split("\n")[0],
   )}</span></span><span class="dim nowrap">${time(h.created)} · ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
 <div class="body">
 <p class="dim">${meta}</p>
 ${h.goal.includes("\n") ? `<p>${esc(h.goal)}</p>` : ""}
 ${h.done.length ? `<h4>Claims</h4><ol class="claims">${claims}</ol>` : ""}
-${list("Not done", h.not_done)}${list("Next steps", h.next_steps)}${list("Risks", h.risks)}${list("Verification", h.verification)}${list(
+${list("Deleted", g?.deleted ?? [])}${list("Not done", h.not_done)}${list("Next steps", h.next_steps)}${list("Risks", h.risks)}${list("Verification", h.verification)}${list(
     "Files",
     h.files,
   )}${list("Commits", g?.commits ?? [])}${list("Tasks", h.tasks ?? [])}
@@ -105,7 +108,7 @@ function taskColumn(status: TaskStatus, tasks: Task[], all: Task[]): string {
         })
         .join("")
     : `<li class="none dim">—</li>`;
-  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul>${items}</ul></div>`;
+  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul class="scroll" data-scroll="tasks-${status}">${items}</ul></div>`;
 }
 
 const COMMANDS: Array<[string, IconName, string]> = [
@@ -163,7 +166,8 @@ h2 .px { color: var(--dim); }
 @media (max-width: 560px) {
   .board { grid-template-columns: 1fr; } .project { display: none; }
   .wrap, .bar { padding-left: 12px; padding-right: 12px; }
-  .card .body { padding-left: 14px; } .settings summary span { display: none; }
+  .card .body { padding-left: 14px; } .settings summary span, .hbtn span { display: none; }
+  #ho-list { max-height: 60vh; } .col ul.scroll, .feed.scroll, .tablebox.scroll { max-height: 50vh; }
   .card summary { flex-direction: column; align-items: stretch; gap: 6px; }
   .card .row { flex-wrap: wrap; row-gap: 6px; }
   .card .goal { flex-basis: 100%; white-space: normal; padding-left: 20px; }
@@ -254,6 +258,23 @@ th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: upper
 .tool.copied .done-msg { display: inline; }
 .tool.copied .hint { display: none; }
 
+/* long lists scroll inside their box instead of growing the page */
+.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#ho-list { max-height: 520px; padding-right: 4px; }
+.col ul.scroll { max-height: 380px; padding-right: 2px; }
+.feed.scroll { max-height: 420px; }
+.tablebox.scroll { max-height: 340px; }
+.tablebox th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+.scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll::-webkit-scrollbar-track { background: transparent; }
+.scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 0; }
+.scroll::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+.scroll::-webkit-scrollbar-corner { background: transparent; }
+
+.hbtn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
+.hbtn:hover { color: var(--lime); border-color: var(--lime); }
+.hbtn.busy { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+.hbtn.busy .px { animation: blink .6s steps(1) infinite; }
 .settings { position: relative; }
 .settings summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); cursor: pointer; }
 .settings summary::-webkit-details-marker { display: none; }
@@ -330,8 +351,10 @@ const SCRIPT = `
     try {
       var open = [];
       document.querySelectorAll(".ho[open]").forEach(function (el) { open.push(el.dataset.id); });
+      var boxes = {};
+      document.querySelectorAll("[data-scroll]").forEach(function (el) { boxes[el.dataset.scroll] = el.scrollTop; });
       sessionStorage.setItem(KEY, JSON.stringify({ open: open, filter: filter, q: q ? q.value : "", y: window.scrollY,
-        settings: !!document.querySelector(".settings[open]") }));
+        settings: !!document.querySelector(".settings[open]"), boxes: boxes }));
     } catch (e) {}
   }
   try {
@@ -343,9 +366,23 @@ const SCRIPT = `
       if (st.settings) { var s = document.querySelector(".settings"); if (s) s.open = true; }
       apply();
       window.scrollTo(0, st.y || 0);
+      if (st.boxes) document.querySelectorAll("[data-scroll]").forEach(function (el) {
+        if (st.boxes[el.dataset.scroll]) el.scrollTop = st.boxes[el.dataset.scroll];
+      });
     }
   } catch (e) {}
   window.addEventListener("beforeunload", save);
+  // manual reload: same state-keeping path as the timer, with visible feedback
+  var reloadBtn = document.getElementById("reload");
+  function reloadNow() {
+    if (reloadBtn) { reloadBtn.classList.add("busy"); var t = reloadBtn.querySelector("span"); if (t) t.textContent = "reloading"; }
+    save();
+    location.reload();
+  }
+  if (reloadBtn) reloadBtn.addEventListener("click", reloadNow);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "r" && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement !== q) reloadNow();
+  });
   if (every > 0) {
     setInterval(function () {
       // never yank the page while someone is typing in the filter
@@ -385,11 +422,14 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
 
   const stat = (label: string, value: number, ico: IconName, tone: "active" | "error", detail = "") =>
     `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div>${detail}</div></div>`;
+  // presence is per session ("claude#1471"); label sessions "claude #1", "claude #2" when there are several
+  const labels = actorLabels([...Object.keys(presence), ...locks.map((l) => l.agent)]);
+  const label = (a: string) => labels.get(a) ?? agentOf(a);
   const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));
   const activeNames = `<div class="who-list">${seenAgents
     .map(([agent, p]) => {
       const on = active.some((a) => a.agent === agent);
-      return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(agent)}</span>`;
+      return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(label(agent))}</span>`;
     })
     .join("")}</div>`;
 
@@ -399,43 +439,43 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
       ["auto_claim", String(cfg.auto_claim)],
       ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
       ["notify", String(cfg.notify)],
-      ["remind_handover", String(cfg.remind_handover)],
+      ["auto_handover", cfg.auto_handover],
       ["worktree_dir", cfg.worktree_dir],
     ] as const
   )
     .map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`)
     .join("");
 
-  const filters = ["all", "open", "acked", "disputed", "partial", "verified"]
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified", "superseded"]
     .map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`)
     .join("");
 
-  // agents with a heartbeat but no handovers yet are still agents: list them too, active first
-  const known = new Set(stats.map((s) => s.agent));
+  // one row per session with a heartbeat (handover stats are per agent name), plus agents that only
+  // have handovers; active first
+  const statsOf = new Map(stats.map((s) => [s.agent, s]));
+  const sessionAgents = new Set(Object.keys(presence).map(agentOf));
   const rows = [
-    ...stats,
-    ...Object.keys(presence)
-      .filter((a) => !known.has(a))
-      .map((agent) => ({ agent, handovers: 0, disputed: 0, dispute_rate: undefined as number | undefined })),
+    ...Object.keys(presence).map((actor) => ({ actor, ...(statsOf.get(agentOf(actor)) ?? { handovers: 0, disputed: 0, dispute_rate: undefined }) })),
+    ...stats.filter((s) => !sessionAgents.has(s.agent)).map((s) => ({ ...s, actor: s.agent })),
   ].sort((a, b) => {
     const on = (x: string) => (active.some((y) => y.agent === x) ? 0 : 1);
-    return on(a.agent) - on(b.agent) || (presence[b.agent]?.last_seen ?? "").localeCompare(presence[a.agent]?.last_seen ?? "");
+    return on(a.actor) - on(b.actor) || (presence[b.actor]?.last_seen ?? "").localeCompare(presence[a.actor]?.last_seen ?? "");
   });
-  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th>status</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${rows
+  const agentsTable = `<div class="tablebox scroll" data-scroll="agents"><table><tr><th>agent</th><th>status</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${rows
     .map((s) => {
-      const on = active.some((a) => a.agent === s.agent);
+      const on = active.some((a) => a.agent === s.actor);
       const rate = s.dispute_rate === undefined ? "–" : Math.round(s.dispute_rate * 100) + "%";
-      const seen = presence[s.agent]?.last_seen;
-      return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="st">${
+      const seen = presence[s.actor]?.last_seen;
+      return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(label(s.actor))}</td><td class="st">${
         on ? tag("active", "active") : tag("idle", "idle")
       }</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
     })
     .join("")}</table></div>`;
 
-  const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks
+  const locksTable = `<div class="tablebox scroll" data-scroll="locks"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks
     .map(
       (l) =>
-        `<tr><td><code>${esc(l.path)}</code></td><td>${esc(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
+        `<tr><td><code>${esc(l.path)}</code></td><td>${esc(label(l.agent))}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
           l.reason,
         )}</td><td class="dim">${time(l.expires)}</td></tr>`,
     )
@@ -459,6 +499,7 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
   <span class="status ${live ? "live" : ""}" role="status" title="${live ? `reloads every ${opts.refreshSeconds}s; shows when the data last changed` : ""}"><span class="dot"></span><span id="status-text">${
     live ? "live · updated just now" : `snapshot · ${time(new Date().toISOString())} UTC`
   }</span></span>
+  <button type="button" class="hbtn" id="reload" title="Reload (r)" aria-label="Reload the dashboard">${icon("reload", 14)}<span>reload</span></button>
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
     <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
   </details>
@@ -488,7 +529,7 @@ ${sectionHead(
 )}
 ${
   handovers.length
-    ? `<div id="ho-list">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", undefined, ' id="nomatch"')}`
+    ? `<div id="ho-list" class="scroll" data-scroll="handovers">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", undefined, ' id="nomatch"')}`
     : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")
 }
 </section>
@@ -517,7 +558,7 @@ ${locks.length ? locksTable : emptyState("No locks.", "Files are locked automati
 ${sectionHead("notes", "Notes", "note", notes.length)}
 ${
   notes.length
-    ? `<ul class="feed">${notes
+    ? `<ul class="feed scroll" data-scroll="notes">${notes
         .map(
           (n) =>
             `<li>${tag(n.kind)} <b>${esc(n.author)}</b>${n.to ? ` → ${esc(n.to)}` : ""}: ${esc(n.text.split("\n")[0])} <span class="dim">${time(n.created)}</span></li>`,
@@ -531,7 +572,7 @@ ${
 ${sectionHead("activity", "Activity", "activity", events.length)}
 ${
   events.length
-    ? `<ul class="feed">${events
+    ? `<ul class="feed scroll" data-scroll="activity">${events
         .map((e) => `<li><span class="dim">${time(e.ts)}</span> <b>${esc(e.agent)}</b> <span class="dim">${esc(e.type)}</span> ${esc(e.summary)}</li>`)
         .join("")}</ul>`
     : emptyState("Nothing happened yet.")

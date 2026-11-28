@@ -113,17 +113,17 @@ var require_visit = __commonJS({
     visit2.BREAK = BREAK;
     visit2.SKIP = SKIP;
     visit2.REMOVE = REMOVE;
-    function visit_(key, node2, visitor, path10) {
-      const ctrl = callVisitor(key, node2, visitor, path10);
+    function visit_(key, node2, visitor, path11) {
+      const ctrl = callVisitor(key, node2, visitor, path11);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path10, ctrl);
-        return visit_(key, ctrl, visitor, path10);
+        replaceNode(key, path11, ctrl);
+        return visit_(key, ctrl, visitor, path11);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path10 = Object.freeze(path10.concat(node2));
+          path11 = Object.freeze(path11.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = visit_(i, node2.items[i], visitor, path10);
+            const ci = visit_(i, node2.items[i], visitor, path11);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -134,13 +134,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path10 = Object.freeze(path10.concat(node2));
-          const ck = visit_("key", node2.key, visitor, path10);
+          path11 = Object.freeze(path11.concat(node2));
+          const ck = visit_("key", node2.key, visitor, path11);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = visit_("value", node2.value, visitor, path10);
+          const cv = visit_("value", node2.value, visitor, path11);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -161,17 +161,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node2, visitor, path10) {
-      const ctrl = await callVisitor(key, node2, visitor, path10);
+    async function visitAsync_(key, node2, visitor, path11) {
+      const ctrl = await callVisitor(key, node2, visitor, path11);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path10, ctrl);
-        return visitAsync_(key, ctrl, visitor, path10);
+        replaceNode(key, path11, ctrl);
+        return visitAsync_(key, ctrl, visitor, path11);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path10 = Object.freeze(path10.concat(node2));
+          path11 = Object.freeze(path11.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = await visitAsync_(i, node2.items[i], visitor, path10);
+            const ci = await visitAsync_(i, node2.items[i], visitor, path11);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -182,13 +182,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path10 = Object.freeze(path10.concat(node2));
-          const ck = await visitAsync_("key", node2.key, visitor, path10);
+          path11 = Object.freeze(path11.concat(node2));
+          const ck = await visitAsync_("key", node2.key, visitor, path11);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = await visitAsync_("value", node2.value, visitor, path10);
+          const cv = await visitAsync_("value", node2.value, visitor, path11);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -215,23 +215,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node2, visitor, path10) {
+    function callVisitor(key, node2, visitor, path11) {
       if (typeof visitor === "function")
-        return visitor(key, node2, path10);
+        return visitor(key, node2, path11);
       if (identity.isMap(node2))
-        return visitor.Map?.(key, node2, path10);
+        return visitor.Map?.(key, node2, path11);
       if (identity.isSeq(node2))
-        return visitor.Seq?.(key, node2, path10);
+        return visitor.Seq?.(key, node2, path11);
       if (identity.isPair(node2))
-        return visitor.Pair?.(key, node2, path10);
+        return visitor.Pair?.(key, node2, path11);
       if (identity.isScalar(node2))
-        return visitor.Scalar?.(key, node2, path10);
+        return visitor.Scalar?.(key, node2, path11);
       if (identity.isAlias(node2))
-        return visitor.Alias?.(key, node2, path10);
+        return visitor.Alias?.(key, node2, path11);
       return void 0;
     }
-    function replaceNode(key, path10, node2) {
-      const parent = path10[path10.length - 1];
+    function replaceNode(key, path11, node2) {
+      const parent = path11[path11.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node2;
       } else if (identity.isPair(parent)) {
@@ -843,10 +843,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path10, value) {
+    function collectionFromPath(schema, path11, value) {
       let v = value;
-      for (let i = path10.length - 1; i >= 0; --i) {
-        const k = path10[i];
+      for (let i = path11.length - 1; i >= 0; --i) {
+        const k = path11[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -865,7 +865,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path10) => path10 == null || typeof path10 === "object" && !!path10[Symbol.iterator]().next().done;
+    var isEmptyPath = (path11) => path11 == null || typeof path11 === "object" && !!path11[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -895,11 +895,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path10, value) {
-        if (isEmptyPath(path10))
+      addIn(path11, value) {
+        if (isEmptyPath(path11))
           this.add(value);
         else {
-          const [key, ...rest] = path10;
+          const [key, ...rest] = path11;
           const node2 = this.get(key, true);
           if (identity.isCollection(node2))
             node2.addIn(rest, value);
@@ -913,8 +913,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path10) {
-        const [key, ...rest] = path10;
+      deleteIn(path11) {
+        const [key, ...rest] = path11;
         if (rest.length === 0)
           return this.delete(key);
         const node2 = this.get(key, true);
@@ -928,8 +928,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path10, keepScalar) {
-        const [key, ...rest] = path10;
+      getIn(path11, keepScalar) {
+        const [key, ...rest] = path11;
         const node2 = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node2) ? node2.value : node2;
@@ -947,8 +947,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path10) {
-        const [key, ...rest] = path10;
+      hasIn(path11) {
+        const [key, ...rest] = path11;
         if (rest.length === 0)
           return this.has(key);
         const node2 = this.get(key, true);
@@ -958,8 +958,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path10, value) {
-        const [key, ...rest] = path10;
+      setIn(path11, value) {
+        const [key, ...rest] = path11;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3474,9 +3474,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path10, value) {
+      addIn(path11, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path10, value);
+          this.contents.addIn(path11, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3551,14 +3551,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path10) {
-        if (Collection.isEmptyPath(path10)) {
+      deleteIn(path11) {
+        if (Collection.isEmptyPath(path11)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path10) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path11) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3573,10 +3573,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path10, keepScalar) {
-        if (Collection.isEmptyPath(path10))
+      getIn(path11, keepScalar) {
+        if (Collection.isEmptyPath(path11))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path10, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path11, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3587,10 +3587,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path10) {
-        if (Collection.isEmptyPath(path10))
+      hasIn(path11) {
+        if (Collection.isEmptyPath(path11))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path10) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path11) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3607,13 +3607,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path10, value) {
-        if (Collection.isEmptyPath(path10)) {
+      setIn(path11, value) {
+        if (Collection.isEmptyPath(path11)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path10), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path11), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path10, value);
+          this.contents.setIn(path11, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit2.BREAK = BREAK;
     visit2.SKIP = SKIP;
     visit2.REMOVE = REMOVE;
-    visit2.itemAtPath = (cst, path10) => {
+    visit2.itemAtPath = (cst, path11) => {
       let item = cst;
-      for (const [field, index] of path10) {
+      for (const [field, index] of path11) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit2.parentCollection = (cst, path10) => {
-      const parent = visit2.itemAtPath(cst, path10.slice(0, -1));
-      const field = path10[path10.length - 1][0];
+    visit2.parentCollection = (cst, path11) => {
+      const parent = visit2.itemAtPath(cst, path11.slice(0, -1));
+      const field = path11[path11.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path10, item, visitor) {
-      let ctrl = visitor(item, path10);
+    function _visit(path11, item, visitor) {
+      let ctrl = visitor(item, path11);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path10.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path11.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path10);
+            ctrl = ctrl(item, path11);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path10) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path11) : ctrl;
     }
     exports.visit = visit2;
   }
@@ -10595,8 +10595,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input2 = path10;
+    function removeDotSegments(path11) {
+      let input2 = path11;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -10670,11 +10670,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path10) {
-      if (path10 === "" || path10[0] === "/") {
-        return removeDotSegments(path10);
+    function removeDotSegmentsRelative(path11) {
+      if (path11 === "" || path11[0] === "/") {
+        return removeDotSegments(path11);
       }
-      const segments = path10.split("/");
+      const segments = path11.split("/");
       const last = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -11037,8 +11037,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -14589,14 +14589,16 @@ var require_dist2 = __commonJS({
 });
 
 // src/cli.ts
-import path9 from "node:path";
+import path10 from "node:path";
 import readline from "node:readline/promises";
 
 // src/hooks.ts
 import fs4 from "node:fs";
-import path5 from "node:path";
+import path6 from "node:path";
 
 // src/identity.ts
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 var KNOWN = [
   [/claude/, "claude"],
   [/codex/, "codex"],
@@ -14620,19 +14622,143 @@ function resolveAgent(name, env = process.env) {
   if (name && name.trim()) return normalizeAgent(name);
   return "unknown";
 }
+var HOSTS = /* @__PURE__ */ new Set(["claude", "codex", "agy", "antigravity", "gemini", "cursor", "windsurf", "zed", "code", "cline"]);
+var RUNTIMES = /* @__PURE__ */ new Set(["node", "bun", "deno", "python", "python3"]);
+function hostOf(command) {
+  if (/shiftctl|scripts\/shift\b/.test(command)) return void 0;
+  const argv = command.trim().split(/\s+/);
+  let exe = path.basename(argv[0] ?? "").replace(/^-/, "").toLowerCase();
+  if (RUNTIMES.has(exe)) exe = path.basename(argv[1] ?? "").replace(/\.(m?js|cjs|ts|py)$/, "").toLowerCase();
+  return HOSTS.has(exe) ? exe : void 0;
+}
+var cachedInstance;
+function detectInstance(env = process.env) {
+  if (env.SHIFT_INSTANCE !== void 0) return env.SHIFT_INSTANCE || void 0;
+  if (cachedInstance !== void 0) return cachedInstance ?? void 0;
+  cachedInstance = null;
+  if (process.platform === "win32") return void 0;
+  let pid = process.ppid;
+  for (let i = 0; i < 12 && pid > 1; i++) {
+    let line;
+    try {
+      line = execFileSync("ps", ["-o", "ppid=,command=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      return void 0;
+    }
+    const m = /^(\d+)\s+(.*)$/.exec(line);
+    if (!m) return void 0;
+    if (hostOf(m[2])) {
+      cachedInstance = String(pid);
+      return cachedInstance;
+    }
+    pid = Number(m[1]);
+  }
+  return void 0;
+}
+function resolveActor(name, env = process.env) {
+  const agent = resolveAgent(name, env);
+  const inst = detectInstance(env);
+  return inst ? `${agent}#${inst}` : agent;
+}
+var agentOf = (actor) => actor.split("#")[0];
+var instanceOf = (actor) => actor.split("#")[1];
+function sameActor(agentA, instA, actorB) {
+  if (agentA !== agentOf(actorB)) return false;
+  const instB = instanceOf(actorB);
+  return !instA || !instB || instA === instB;
+}
+function actorLabels(actors) {
+  const byAgent = /* @__PURE__ */ new Map();
+  for (const a of new Set(actors)) byAgent.set(agentOf(a), [...byAgent.get(agentOf(a)) ?? [], a]);
+  const out = /* @__PURE__ */ new Map();
+  for (const [agent, list2] of byAgent) {
+    list2.sort((x, y) => Number(instanceOf(x) ?? 0) - Number(instanceOf(y) ?? 0));
+    list2.forEach((a, i) => out.set(a, list2.length > 1 ? `${agent} #${i + 1}` : agent));
+  }
+  return out;
+}
+function ownerLabel(lockAgent, viewer) {
+  const name = agentOf(lockAgent);
+  return name === agentOf(viewer) ? `${name} (another session)` : name;
+}
+
+// src/git.ts
+import { execFileSync as execFileSync2 } from "node:child_process";
+import crypto from "node:crypto";
+import path2 from "node:path";
+function git(cwd, args, raw = false) {
+  try {
+    const out = execFileSync2("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return raw ? out.replace(/\s+$/, "") : out.trim();
+  } catch {
+    return void 0;
+  }
+}
+function gitToplevel(cwd) {
+  return git(cwd, ["rev-parse", "--show-toplevel"]);
+}
+function gitMainWorktree(cwd) {
+  const common = git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  if (!common) return void 0;
+  return path2.basename(common) === ".git" ? path2.dirname(common) : gitToplevel(cwd);
+}
+function gitBranch(cwd) {
+  return git(cwd, ["symbolic-ref", "--short", "HEAD"]) ?? git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
+}
+function runGit(cwd, args) {
+  return execFileSync2("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+}
+function gitFingerprint(cwd) {
+  if (git(cwd, ["rev-parse", "--is-inside-work-tree"]) !== "true") return void 0;
+  const parts = [
+    git(cwd, ["rev-parse", "HEAD"]) ?? "no-head",
+    // .shift/ is shift's own bookkeeping: writing a handover must not count as a project change
+    git(cwd, ["status", "--porcelain", "--untracked-files=all", "--", ".", ":(exclude).shift"]) ?? "",
+    git(cwd, ["diff", "HEAD", "--", ".", ":(exclude).shift"]) ?? git(cwd, ["diff"]) ?? ""
+  ];
+  return crypto.createHash("sha1").update(parts.join("\0")).digest("hex").slice(0, 16);
+}
+function gitInfo(cwd, base) {
+  if (git(cwd, ["rev-parse", "--is-inside-work-tree"]) !== "true") return void 0;
+  const head = git(cwd, ["rev-parse", "HEAD"]);
+  const branch = gitBranch(cwd);
+  const porcelain = git(cwd, ["status", "--porcelain", "--untracked-files=all"], true) ?? "";
+  const uncommitted = porcelain.split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, "").replace(/^"|"$/g, "")).filter((f) => !f.startsWith(".shift/"));
+  let committed = [];
+  let commits = [];
+  if (base && head && base !== head && git(cwd, ["cat-file", "-e", `${base}^{commit}`]) !== void 0) {
+    committed = (git(cwd, ["diff", "--name-only", `${base}..${head}`]) ?? "").split("\n").filter(Boolean);
+    commits = (git(cwd, ["log", "--oneline", "--no-decorate", "-n", "30", `${base}..${head}`]) ?? "").split("\n").filter(Boolean);
+  }
+  const files = [.../* @__PURE__ */ new Set([...committed, ...uncommitted])].filter((f) => !f.startsWith(".shift/")).sort();
+  const deleted = porcelain.split("\n").filter((l) => /^( D|D |DD)/.test(l)).map((l) => l.slice(3).replace(/^"|"$/g, "")).filter((f) => !f.startsWith(".shift/"));
+  const top = gitToplevel(cwd);
+  const main2 = gitMainWorktree(cwd);
+  return {
+    branch,
+    ...top && main2 && top !== main2 ? { worktree: top } : {},
+    head,
+    base: base && base !== head ? base : void 0,
+    dirty: uncommitted.length > 0,
+    files,
+    ...commits.length ? { commits } : {},
+    ...deleted.length ? { deleted } : {},
+    fingerprint: gitFingerprint(cwd)
+  };
+}
 
 // src/store.ts
 var import_yaml2 = __toESM(require_dist(), 1);
 import fs3 from "node:fs";
-import path4 from "node:path";
+import path5 from "node:path";
 
 // src/fsutil.ts
 import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
+import path3 from "node:path";
+import crypto2 from "node:crypto";
 function writeAtomic(file2, content) {
-  fs.mkdirSync(path.dirname(file2), { recursive: true });
-  const tmp = `${file2}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.mkdirSync(path3.dirname(file2), { recursive: true });
+  const tmp = `${file2}.${process.pid}.${crypto2.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, content);
   fs.renameSync(tmp, file2);
 }
@@ -14650,7 +14776,7 @@ function sleepSync(ms) {
 function withMutex(dir, fn, opts = {}) {
   const timeoutMs = opts.timeoutMs ?? 5e3;
   const staleMs = opts.staleMs ?? 1e4;
-  const lockDir = path.join(dir, ".mutex");
+  const lockDir = path3.join(dir, ".mutex");
   fs.mkdirSync(dir, { recursive: true });
   const start = Date.now();
   for (; ; ) {
@@ -14684,63 +14810,13 @@ function newId(prefix, now = /* @__PURE__ */ new Date()) {
   lastMs = ms;
   const iso = new Date(ms).toISOString();
   const stamp = iso.slice(0, 10).replace(/-/g, "") + "-" + iso.slice(11, 23).replace(/[:.]/g, "");
-  return `${prefix}-${stamp}-${crypto.randomBytes(2).toString("hex")}`;
-}
-
-// src/git.ts
-import { execFileSync } from "node:child_process";
-import path2 from "node:path";
-function git(cwd, args) {
-  try {
-    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return void 0;
-  }
-}
-function gitToplevel(cwd) {
-  return git(cwd, ["rev-parse", "--show-toplevel"]);
-}
-function gitMainWorktree(cwd) {
-  const common = git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  if (!common) return void 0;
-  return path2.basename(common) === ".git" ? path2.dirname(common) : gitToplevel(cwd);
-}
-function gitBranch(cwd) {
-  return git(cwd, ["symbolic-ref", "--short", "HEAD"]) ?? git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
-}
-function runGit(cwd, args) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-}
-function gitInfo(cwd, base) {
-  if (git(cwd, ["rev-parse", "--is-inside-work-tree"]) !== "true") return void 0;
-  const head = git(cwd, ["rev-parse", "HEAD"]);
-  const branch = gitBranch(cwd);
-  const porcelain = git(cwd, ["status", "--porcelain", "--untracked-files=all"]) ?? "";
-  const uncommitted = porcelain.split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, "").replace(/^"|"$/g, "")).filter((f) => !f.startsWith(".shift/"));
-  let committed = [];
-  let commits = [];
-  if (base && head && base !== head && git(cwd, ["cat-file", "-e", `${base}^{commit}`]) !== void 0) {
-    committed = (git(cwd, ["diff", "--name-only", `${base}..${head}`]) ?? "").split("\n").filter(Boolean);
-    commits = (git(cwd, ["log", "--oneline", "--no-decorate", "-n", "30", `${base}..${head}`]) ?? "").split("\n").filter(Boolean);
-  }
-  const files = [.../* @__PURE__ */ new Set([...committed, ...uncommitted])].filter((f) => !f.startsWith(".shift/")).sort();
-  const top = gitToplevel(cwd);
-  const main2 = gitMainWorktree(cwd);
-  return {
-    branch,
-    ...top && main2 && top !== main2 ? { worktree: top } : {},
-    head,
-    base: base && base !== head ? base : void 0,
-    dirty: uncommitted.length > 0,
-    files,
-    ...commits.length ? { commits } : {}
-  };
+  return `${prefix}-${stamp}-${crypto2.randomBytes(2).toString("hex")}`;
 }
 
 // src/dashboard.ts
 import { spawn } from "node:child_process";
 import fs2 from "node:fs";
-import path3 from "node:path";
+import path4 from "node:path";
 
 // src/pixel.ts
 function pixelSvg(bitmap, opts = {}) {
@@ -14789,6 +14865,7 @@ var ICONS = {
   empty: ["##.##.##", "#......#", "........", "#......#", "#......#", "........", "#......#", "##.##.##"],
   terminal: ["########", "#......#", "#.#....#", "#..#...#", "#.#....#", "#...##.#", "#......#", "########"],
   search: [".####...", "#....#..", "#....#..", "#....#..", ".####...", ".....#..", "......#.", ".......#"],
+  reload: ["..#####.", ".#....##", "#....###", "#.......", "#.......", "#......#", ".#....#.", "..####.."],
   copy: ["#####...", "#...#...", "#.######", "#.#....#", "###....#", "..#....#", "..#....#", "..######"]
 };
 var icon = (name, size = 16, title) => pixelSvg(ICONS[name], { size, title });
@@ -14864,7 +14941,7 @@ function renderHandover(h) {
    - check: \`${c2.cmd}\`` : ""}`).join("\n") : "_none_";
   const g = h.git;
   const gitLine = g ? `branch \`${g.branch ?? "?"}\`, head \`${g.head?.slice(0, 10) ?? "?"}\`` + (g.base ? `, range \`${g.base.slice(0, 10)}..${g.head?.slice(0, 10)}\`` : "") + (g.dirty ? ", uncommitted changes" : "") + (g.worktree ? `, worktree \`${g.worktree}\`` : "") : "no git";
-  const ack = h.acked_by ? `, acked by **${h.acked_by}** at ${h.acked_at}` : "";
+  const ack = (h.acked_by ? `, acked by **${h.acked_by}** at ${h.acked_at}` : "") + (h.auto ? ", auto-recorded by shift" : "") + (h.superseded_by ? `, superseded by ${h.superseded_by}` : "");
   return [
     `# Handover ${h.id}`,
     `**${h.from}** \u2192 **${h.to}** \xB7 ${h.created} \xB7 status **${h.status}**${ack}`,
@@ -14883,6 +14960,8 @@ ${list(h.risks)}`,
 ${list(h.verification)}`,
     `## Files touched
 ${list(h.files.map((f) => `\`${f}\``))}`,
+    g?.deleted?.length ? `## Deleted
+${list(g.deleted.map((f) => `\`${f}\``))}` : "",
     g?.commits?.length ? `## Commits
 ${list(g.commits.map((c2) => `\`${c2}\``))}` : "",
     h.tasks?.length ? `## Tasks
@@ -14986,6 +15065,7 @@ function checkDeps(store, id, deps) {
   }
 }
 function addTask(store, agent, input2) {
+  agent = agentOf(agent);
   store.init();
   return withMutex(store.dir, () => {
     const deps = [...new Set(input2.depends_on ?? [])];
@@ -15011,6 +15091,7 @@ function addTask(store, agent, input2) {
   });
 }
 function takeTask(store, agent, id, opts = {}) {
+  agent = agentOf(agent);
   return withMutex(store.dir, () => {
     const t = getTask(store, id);
     if (!OPEN.includes(t.status)) throw new Error(`shift: task ${id} is ${t.status}`);
@@ -15028,6 +15109,7 @@ function takeTask(store, agent, id, opts = {}) {
   });
 }
 function updateTask(store, agent, id, patch) {
+  agent = agentOf(agent);
   return withMutex(store.dir, () => {
     const t = getTask(store, id);
     const changes = [];
@@ -15065,6 +15147,7 @@ function updateTask(store, agent, id, patch) {
   });
 }
 function linkHandover(store, agent, hoId, ids) {
+  agent = agentOf(agent);
   if (!ids.length) return;
   withMutex(store.dir, () => {
     for (const id of ids) {
@@ -15081,6 +15164,7 @@ function assertTasksExist(store, ids) {
 }
 function reviewAndSync(store, agent, id, input2) {
   const review = store.reviewHandover(agent, id, input2);
+  agent = agentOf(agent);
   if (review.result !== "disputed") return { review, reopened: [] };
   const h = store.getHandover(id);
   const reopened = withMutex(
@@ -15119,6 +15203,8 @@ var TONE = {
   decision: "done",
   disputed: "error",
   blocked: "error",
+  superseded: "idle",
+  auto: "idle",
   warning: "error"
 };
 var tag = (label, tone = TONE[label] ?? "idle") => `<span class="tag ${tone}">${esc(label)}</span>`;
@@ -15144,14 +15230,14 @@ function handoverCard(h, reviews) {
   ].filter(Boolean).join(" \xB7 ");
   const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c2) => c2.text), ...h.tasks ?? []].join(" ").toLowerCase();
   return `<details class="card ho" data-id="${esc(h.id)}" data-status="${esc(h.status)}" data-text="${esc(search)}">
-<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> \u2192 <b>${esc(h.to)}</b></span><span class="goal">${esc(
+<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}${h.auto ? tag("auto") : ""}<span class="who"><b>${esc(h.from)}</b> \u2192 <b>${esc(h.to)}</b></span><span class="goal">${esc(
     h.goal.split("\n")[0]
   )}</span></span><span class="dim nowrap">${time(h.created)} \xB7 ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
 <div class="body">
 <p class="dim">${meta3}</p>
 ${h.goal.includes("\n") ? `<p>${esc(h.goal)}</p>` : ""}
 ${h.done.length ? `<h4>Claims</h4><ol class="claims">${claims}</ol>` : ""}
-${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Verification", h.verification)}${list2(
+${list2("Deleted", g?.deleted ?? [])}${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Verification", h.verification)}${list2(
     "Files",
     h.files
   )}${list2("Commits", g?.commits ?? [])}${list2("Tasks", h.tasks ?? [])}
@@ -15165,7 +15251,7 @@ function taskColumn(status, tasks, all) {
     const meta3 = [t.owner ? `@${esc(t.owner)}` : "", waits.length ? `waits on ${waits.length}` : ""].filter(Boolean).join(" \xB7 ");
     return `<li class="task ${TONE[status] ?? "idle"}"><b>${esc(t.title)}</b><span class="dim">${esc(t.id)}</span>${meta3 ? `<span class="dim">${meta3}</span>` : ""}</li>`;
   }).join("") : `<li class="none dim">\u2014</li>`;
-  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul>${items}</ul></div>`;
+  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul class="scroll" data-scroll="tasks-${status}">${items}</ul></div>`;
 }
 var COMMANDS = [
   ["/shift:init", "terminal", "Set up shift in a project"],
@@ -15221,7 +15307,8 @@ h2 .px { color: var(--dim); }
 @media (max-width: 560px) {
   .board { grid-template-columns: 1fr; } .project { display: none; }
   .wrap, .bar { padding-left: 12px; padding-right: 12px; }
-  .card .body { padding-left: 14px; } .settings summary span { display: none; }
+  .card .body { padding-left: 14px; } .settings summary span, .hbtn span { display: none; }
+  #ho-list { max-height: 60vh; } .col ul.scroll, .feed.scroll, .tablebox.scroll { max-height: 50vh; }
   .card summary { flex-direction: column; align-items: stretch; gap: 6px; }
   .card .row { flex-wrap: wrap; row-gap: 6px; }
   .card .goal { flex-basis: 100%; white-space: normal; padding-left: 20px; }
@@ -15312,6 +15399,23 @@ th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: upper
 .tool.copied .done-msg { display: inline; }
 .tool.copied .hint { display: none; }
 
+/* long lists scroll inside their box instead of growing the page */
+.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#ho-list { max-height: 520px; padding-right: 4px; }
+.col ul.scroll { max-height: 380px; padding-right: 2px; }
+.feed.scroll { max-height: 420px; }
+.tablebox.scroll { max-height: 340px; }
+.tablebox th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+.scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll::-webkit-scrollbar-track { background: transparent; }
+.scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 0; }
+.scroll::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+.scroll::-webkit-scrollbar-corner { background: transparent; }
+
+.hbtn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
+.hbtn:hover { color: var(--lime); border-color: var(--lime); }
+.hbtn.busy { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+.hbtn.busy .px { animation: blink .6s steps(1) infinite; }
 .settings { position: relative; }
 .settings summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); cursor: pointer; }
 .settings summary::-webkit-details-marker { display: none; }
@@ -15387,8 +15491,10 @@ var SCRIPT = `
     try {
       var open = [];
       document.querySelectorAll(".ho[open]").forEach(function (el) { open.push(el.dataset.id); });
+      var boxes = {};
+      document.querySelectorAll("[data-scroll]").forEach(function (el) { boxes[el.dataset.scroll] = el.scrollTop; });
       sessionStorage.setItem(KEY, JSON.stringify({ open: open, filter: filter, q: q ? q.value : "", y: window.scrollY,
-        settings: !!document.querySelector(".settings[open]") }));
+        settings: !!document.querySelector(".settings[open]"), boxes: boxes }));
     } catch (e) {}
   }
   try {
@@ -15400,9 +15506,23 @@ var SCRIPT = `
       if (st.settings) { var s = document.querySelector(".settings"); if (s) s.open = true; }
       apply();
       window.scrollTo(0, st.y || 0);
+      if (st.boxes) document.querySelectorAll("[data-scroll]").forEach(function (el) {
+        if (st.boxes[el.dataset.scroll]) el.scrollTop = st.boxes[el.dataset.scroll];
+      });
     }
   } catch (e) {}
   window.addEventListener("beforeunload", save);
+  // manual reload: same state-keeping path as the timer, with visible feedback
+  var reloadBtn = document.getElementById("reload");
+  function reloadNow() {
+    if (reloadBtn) { reloadBtn.classList.add("busy"); var t = reloadBtn.querySelector("span"); if (t) t.textContent = "reloading"; }
+    save();
+    location.reload();
+  }
+  if (reloadBtn) reloadBtn.addEventListener("click", reloadNow);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "r" && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement !== q) reloadNow();
+  });
   if (every > 0) {
     setInterval(function () {
       // never yank the page while someone is typing in the filter
@@ -15437,37 +15557,40 @@ function renderDashboard(store, opts = {}) {
   const doing = tasks.filter((t) => t.status === "doing").length;
   const live = !!opts.refreshSeconds;
   const statuses = ["todo", "doing", "blocked", "done"];
-  const stat = (label, value, ico, tone, detail = "") => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div>${detail}</div></div>`;
+  const stat = (label2, value, ico, tone, detail = "") => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label2}</div>${detail}</div></div>`;
+  const labels = actorLabels([...Object.keys(presence), ...locks.map((l) => l.agent)]);
+  const label = (a) => labels.get(a) ?? agentOf(a);
   const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));
   const activeNames = `<div class="who-list">${seenAgents.map(([agent, p]) => {
     const on = active.some((a) => a.agent === agent);
-    return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(agent)}</span>`;
+    return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(label(agent))}</span>`;
   }).join("")}</div>`;
   const settings = [
     ["lock_mode", cfg.lock_mode],
     ["auto_claim", String(cfg.auto_claim)],
     ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
     ["notify", String(cfg.notify)],
-    ["remind_handover", String(cfg.remind_handover)],
+    ["auto_handover", cfg.auto_handover],
     ["worktree_dir", cfg.worktree_dir]
   ].map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`).join("");
-  const filters = ["all", "open", "acked", "disputed", "partial", "verified"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
-  const known = new Set(stats.map((s) => s.agent));
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified", "superseded"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
+  const statsOf = new Map(stats.map((s) => [s.agent, s]));
+  const sessionAgents = new Set(Object.keys(presence).map(agentOf));
   const rows = [
-    ...stats,
-    ...Object.keys(presence).filter((a) => !known.has(a)).map((agent) => ({ agent, handovers: 0, disputed: 0, dispute_rate: void 0 }))
+    ...Object.keys(presence).map((actor) => ({ actor, ...statsOf.get(agentOf(actor)) ?? { handovers: 0, disputed: 0, dispute_rate: void 0 } })),
+    ...stats.filter((s) => !sessionAgents.has(s.agent)).map((s) => ({ ...s, actor: s.agent }))
   ].sort((a, b) => {
     const on = (x) => active.some((y) => y.agent === x) ? 0 : 1;
-    return on(a.agent) - on(b.agent) || (presence[b.agent]?.last_seen ?? "").localeCompare(presence[a.agent]?.last_seen ?? "");
+    return on(a.actor) - on(b.actor) || (presence[b.actor]?.last_seen ?? "").localeCompare(presence[a.actor]?.last_seen ?? "");
   });
-  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th>status</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${rows.map((s) => {
-    const on = active.some((a) => a.agent === s.agent);
+  const agentsTable = `<div class="tablebox scroll" data-scroll="agents"><table><tr><th>agent</th><th>status</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${rows.map((s) => {
+    const on = active.some((a) => a.agent === s.actor);
     const rate = s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%";
-    const seen = presence[s.agent]?.last_seen;
-    return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="st">${on ? tag("active", "active") : tag("idle", "idle")}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
+    const seen = presence[s.actor]?.last_seen;
+    return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(label(s.actor))}</td><td class="st">${on ? tag("active", "active") : tag("idle", "idle")}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
   }).join("")}</table></div>`;
-  const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
-    (l) => `<tr><td><code>${esc(l.path)}</code></td><td>${esc(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
+  const locksTable = `<div class="tablebox scroll" data-scroll="locks"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
+    (l) => `<tr><td><code>${esc(l.path)}</code></td><td>${esc(label(l.agent))}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
       l.reason
     )}</td><td class="dim">${time(l.expires)}</td></tr>`
   ).join("")}</table></div>`;
@@ -15487,6 +15610,7 @@ function renderDashboard(store, opts = {}) {
   <span class="project" title="${esc(store.root)}">${esc(project)}</span>
   <span class="spacer"></span>
   <span class="status ${live ? "live" : ""}" role="status" title="${live ? `reloads every ${opts.refreshSeconds}s; shows when the data last changed` : ""}"><span class="dot"></span><span id="status-text">${live ? "live \xB7 updated just now" : `snapshot \xB7 ${time((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span></span>
+  <button type="button" class="hbtn" id="reload" title="Reload (r)" aria-label="Reload the dashboard">${icon("reload", 14)}<span>reload</span></button>
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
     <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
   </details>
@@ -15512,7 +15636,7 @@ ${sectionHead(
     handovers.length,
     handovers.length ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}</div>` : ""
   )}
-${handovers.length ? `<div id="ho-list">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", void 0, ' id="nomatch"')}` : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")}
+${handovers.length ? `<div id="ho-list" class="scroll" data-scroll="handovers">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", void 0, ' id="nomatch"')}` : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")}
 </section>
 
 <section aria-labelledby="tasks">
@@ -15533,14 +15657,14 @@ ${locks.length ? locksTable : emptyState("No locks.", "Files are locked automati
 
 <section aria-labelledby="notes">
 ${sectionHead("notes", "Notes", "note", notes.length)}
-${notes.length ? `<ul class="feed">${notes.map(
+${notes.length ? `<ul class="feed scroll" data-scroll="notes">${notes.map(
     (n) => `<li>${tag(n.kind)} <b>${esc(n.author)}</b>${n.to ? ` \u2192 ${esc(n.to)}` : ""}: ${esc(n.text.split("\n")[0])} <span class="dim">${time(n.created)}</span></li>`
   ).join("")}</ul>` : emptyState("No notes yet.")}
 </section>
 
 <section aria-labelledby="activity">
 ${sectionHead("activity", "Activity", "activity", events.length)}
-${events.length ? `<ul class="feed">${events.map((e) => `<li><span class="dim">${time(e.ts)}</span> <b>${esc(e.agent)}</b> <span class="dim">${esc(e.type)}</span> ${esc(e.summary)}</li>`).join("")}</ul>` : emptyState("Nothing happened yet.")}
+${events.length ? `<ul class="feed scroll" data-scroll="activity">${events.map((e) => `<li><span class="dim">${time(e.ts)}</span> <b>${esc(e.agent)}</b> <span class="dim">${esc(e.type)}</span> ${esc(e.summary)}</li>`).join("")}</ul>` : emptyState("Nothing happened yet.")}
 </section>
 </div>
 
@@ -15561,9 +15685,9 @@ ${sectionHead("commands", "Commands", "terminal")}
 `;
 }
 var LIVE_REFRESH_SECONDS = 5;
-var dashboardPath = (store) => path3.join(store.dir, "dashboard.html");
+var dashboardPath = (store) => path4.join(store.dir, "dashboard.html");
 function writeDashboard(store, opts = {}) {
-  const out = path3.resolve(opts.out ?? dashboardPath(store));
+  const out = path4.resolve(opts.out ?? dashboardPath(store));
   writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds ?? LIVE_REFRESH_SECONDS }));
   return out;
 }
@@ -15575,7 +15699,7 @@ function refreshDashboardIfOpen(store) {
 }
 var OPEN_DEDUPE_MS = 6e4;
 function openDashboardOnce(store, file2, force = false, opener = openFile) {
-  const stamp = path3.join(store.dir, "ui.json");
+  const stamp = path4.join(store.dir, "ui.json");
   try {
     const last = JSON.parse(fs2.readFileSync(stamp, "utf8")).opened_at;
     if (!force && Date.now() - Date.parse(last) < OPEN_DEDUPE_MS) return false;
@@ -15631,8 +15755,11 @@ var DEFAULT_CONFIG = {
   compact_threshold: 20,
   presence_active_minutes: 10,
   presence_stale_minutes: 20,
+  // retired: folded into auto_handover; kept so old config files still parse
   remind_handover: false,
   remind_interval_minutes: 60,
+  auto_handover: "ask",
+  handover_interval_minutes: 15,
   worktree_dir: "../{repo}.worktrees",
   notify: false,
   notify_command: []
@@ -15642,21 +15769,24 @@ var CONFIG_HEADER = `# lock_mode: deny | ask | off      how the edit hook treats
 # verify_allow: [npm test, ...]   command prefixes shift_verify may run by itself; others are only listed
 # compact_threshold: N            suggest compaction when this many reviewed handovers/notes pile up
 # presence_stale_minutes: N       auto locks of an agent silent this long are dropped
-# remind_handover: true | false   Claude Code Stop hook reminds an agent holding edits to write a handover
+# auto_handover: ask | draft | off   at turn end, when the project changed since the last handover:
+#                                 ask = tell the agent to write one (Claude Code), others get a draft;
+#                                 draft = shift records a draft handover itself; off = nothing
+# handover_interval_minutes: N    ask a session at most this often; session end catches the rest
 # worktree_dir: path              where shiftctl worktree add creates worktrees ({repo} = project folder)
 # notify: true | false            desktop notification on handovers, disputes, questions, warnings, notes to human
 # notify_command: [ntfy, publish, my-topic]   custom notifier; title and message are appended as arguments
 `;
 function findRoot(cwd = process.cwd(), env = process.env) {
-  if (env.SHIFT_ROOT) return path4.resolve(env.SHIFT_ROOT);
-  let dir = path4.resolve(cwd);
+  if (env.SHIFT_ROOT) return path5.resolve(env.SHIFT_ROOT);
+  let dir = path5.resolve(cwd);
   for (; ; ) {
-    if (fs3.existsSync(path4.join(dir, ".shift"))) return dir;
-    const parent = path4.dirname(dir);
+    if (fs3.existsSync(path5.join(dir, ".shift"))) return dir;
+    const parent = path5.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  return gitMainWorktree(cwd) ?? gitToplevel(cwd) ?? path4.resolve(cwd);
+  return gitMainWorktree(cwd) ?? gitToplevel(cwd) ?? path5.resolve(cwd);
 }
 function openStore(cwd = process.cwd(), env = process.env) {
   const root = findRoot(cwd, env);
@@ -15666,7 +15796,7 @@ var Store = class _Store {
   constructor(root, clock = () => /* @__PURE__ */ new Date(), work) {
     this.clock = clock;
     this.root = root;
-    this.dir = path4.join(root, ".shift");
+    this.dir = path5.join(root, ".shift");
     this.work = work ?? root;
   }
   root;
@@ -15683,7 +15813,7 @@ var Store = class _Store {
     return this.clock().toISOString();
   }
   p(...parts) {
-    return path4.join(this.dir, ...parts);
+    return path5.join(this.dir, ...parts);
   }
   init() {
     for (const d of ["handovers", "reviews", "notes", "tasks"]) fs3.mkdirSync(this.p(d), { recursive: true });
@@ -15698,7 +15828,7 @@ var Store = class _Store {
   }
   // ---------- events ----------
   log(agent, type, summary, ref) {
-    const ev = { ts: this.now(), agent, type, ref, summary };
+    const ev = { ts: this.now(), agent: agentOf(agent), type, ref, summary };
     fs3.appendFileSync(this.p("log.jsonl"), JSON.stringify(ev) + "\n");
     refreshDashboardIfOpen(this);
     const cfg = this.config();
@@ -15714,7 +15844,7 @@ var Store = class _Store {
   // ---------- generic doc io ----------
   readAll(sub, opts = {}) {
     const dirs = [this.p(sub), ...opts.archived ? [this.p("archive", sub)] : []];
-    return dirs.filter((d) => fs3.existsSync(d)).flatMap((d) => fs3.readdirSync(d).filter((f) => f.endsWith(".md")).map((f) => path4.join(d, f))).sort((a, b) => path4.basename(a).localeCompare(path4.basename(b))).map((f) => fromDoc(fs3.readFileSync(f, "utf8")));
+    return dirs.filter((d) => fs3.existsSync(d)).flatMap((d) => fs3.readdirSync(d).filter((f) => f.endsWith(".md")).map((f) => path5.join(d, f))).sort((a, b) => path5.basename(a).localeCompare(path5.basename(b))).map((f) => fromDoc(fs3.readFileSync(f, "utf8")));
   }
   readOne(sub, id) {
     if (!/^[a-z]+-[0-9a-f-]+$/i.test(id)) throw new Error(`shift: invalid id "${id}"`);
@@ -15735,7 +15865,8 @@ var Store = class _Store {
       const files = [.../* @__PURE__ */ new Set([...input2.files ?? [], ...git2?.files ?? []])].sort();
       const h2 = {
         id: newId("ho", this.clock()),
-        from: agent,
+        from: agentOf(agent),
+        ...instanceOf(agent) ? { from_instance: instanceOf(agent) } : {},
         to: input2.to?.trim() || "any",
         status: "open",
         created: this.now(),
@@ -15748,9 +15879,17 @@ var Store = class _Store {
         files,
         ...input2.tasks?.length ? { tasks: input2.tasks } : {},
         ...git2 ? { git: git2 } : {},
-        reviews: []
+        reviews: [],
+        ...input2.auto ? { auto: true } : {}
       };
       this.writeHandover(h2);
+      for (const old of this.listHandovers({ status: ["open"] })) {
+        if (old.id === h2.id || !sameActor(old.from, old.from_instance, agent)) continue;
+        if (old.from_instance !== h2.from_instance || old.to !== h2.to || (old.git?.branch ?? "") !== (h2.git?.branch ?? "")) continue;
+        old.status = "superseded";
+        old.superseded_by = h2.id;
+        this.writeHandover(old);
+      }
       this.log(agent, "handover.create", `\u2192 ${h2.to}: ${h2.goal.split("\n")[0]}`, h2.id);
       return h2;
     });
@@ -15759,7 +15898,7 @@ var Store = class _Store {
   }
   listHandovers(filter = {}) {
     return this.readAll("handovers").filter(
-      (h) => (!filter.status || filter.status.includes(h.status)) && (!filter.for || h.from !== filter.for && (h.to === "any" || h.to === filter.for))
+      (h) => (!filter.status || filter.status.includes(h.status)) && (!filter.for || !sameActor(h.from, h.from_instance, filter.for) && (h.to === "any" || h.to === agentOf(filter.for)))
     );
   }
   getHandover(id) {
@@ -15768,18 +15907,19 @@ var Store = class _Store {
   /** Handovers waiting for `agent`: addressed to it (or any), not its own, not yet reviewed. */
   pendingFor(agent) {
     return this.listHandovers({ for: agent, status: ["open", "acked"] }).filter(
-      (h) => h.status === "open" || h.acked_by === agent
+      (h) => h.status === "open" || !!h.acked_by && sameActor(h.acked_by, h.acked_instance, agent)
     );
   }
   ackHandover(agent, id) {
     return withMutex(this.dir, () => {
       const h = this.getHandover(id);
-      if (h.from === agent) throw new Error("shift: cannot ack your own handover");
-      if (h.status !== "open" && h.acked_by !== agent)
+      if (sameActor(h.from, h.from_instance, agent)) throw new Error("shift: cannot ack your own handover");
+      if (h.status !== "open" && !(h.acked_by && sameActor(h.acked_by, h.acked_instance, agent)))
         throw new Error(`shift: handover ${id} is already ${h.status}${h.acked_by ? ` (by ${h.acked_by})` : ""}`);
       if (h.status === "open") {
         h.status = "acked";
-        h.acked_by = agent;
+        h.acked_by = agentOf(agent);
+        if (instanceOf(agent)) h.acked_instance = instanceOf(agent);
         h.acked_at = this.now();
         this.writeHandover(h);
         this.log(agent, "handover.ack", `took over from ${h.from}`, h.id);
@@ -15790,7 +15930,7 @@ var Store = class _Store {
   reviewHandover(agent, id, input2) {
     return withMutex(this.dir, () => {
       const h = this.getHandover(id);
-      if (h.from === agent) throw new Error("shift: cannot review your own handover");
+      if (sameActor(h.from, h.from_instance, agent)) throw new Error("shift: cannot review your own handover");
       for (const v of input2.verdicts) {
         if (!Number.isInteger(v.claim) || v.claim < 0 || v.claim >= h.done.length)
           throw new Error(`shift: claim index ${v.claim} out of range (handover has ${h.done.length} claims)`);
@@ -15801,7 +15941,7 @@ var Store = class _Store {
       const r = {
         id: newId("rv", this.clock()),
         handover: id,
-        reviewer: agent,
+        reviewer: agentOf(agent),
         created: this.now(),
         result,
         summary: input2.summary,
@@ -15811,7 +15951,8 @@ var Store = class _Store {
       h.status = result;
       h.reviews.push(r.id);
       if (!h.acked_by) {
-        h.acked_by = agent;
+        h.acked_by = agentOf(agent);
+        if (instanceOf(agent)) h.acked_instance = instanceOf(agent);
         h.acked_at = this.now();
       }
       this.writeHandover(h);
@@ -15828,7 +15969,8 @@ var Store = class _Store {
     this.init();
     const n = {
       id: newId("nt", this.clock()),
-      author: agent,
+      author: agentOf(agent),
+      ...instanceOf(agent) ? { author_instance: instanceOf(agent) } : {},
       kind: input2.kind ?? "note",
       ...input2.to ? { to: input2.to } : {},
       text: input2.text,
@@ -15847,7 +15989,7 @@ var Store = class _Store {
   }
   unreadFor(agent) {
     return this.readAll("notes").filter(
-      (n) => (n.to === agent || n.to === "all") && n.author !== agent && !n.read_by.includes(agent)
+      (n) => (n.to === agentOf(agent) || n.to === "all") && !sameActor(n.author, n.author_instance, agent) && !n.read_by.includes(agentOf(agent))
     );
   }
   /** Return unread notes addressed to `agent` and mark them read. */
@@ -15855,7 +15997,7 @@ var Store = class _Store {
     return withMutex(this.dir, () => {
       const unread = this.unreadFor(agent);
       for (const n of unread) {
-        n.read_by.push(agent);
+        n.read_by.push(agentOf(agent));
         writeAtomic(this.p("notes", `${n.id}.md`), toDoc(n, renderNote(n)));
       }
       return unread;
@@ -15932,6 +16074,15 @@ var Store = class _Store {
     });
     refreshDashboardIfOpen(this);
   }
+  /** Merge fields into this actor's presence record (prompt, checked fingerprint). */
+  setPresence(agent, patch) {
+    if (!this.initialized) return;
+    withMutex(this.dir, () => {
+      const all = this.presence();
+      all[agent] = { ...all[agent], last_seen: all[agent]?.last_seen ?? this.now(), ...patch };
+      writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
+    });
+  }
   markReminded(agent) {
     withMutex(this.dir, () => {
       const all = this.presence();
@@ -15946,8 +16097,8 @@ var Store = class _Store {
   }
   // ---------- locks ----------
   normPath(p) {
-    const abs = path4.resolve(this.work, p);
-    const rel = path4.relative(this.work, abs).split(path4.sep).join("/");
+    const abs = path5.resolve(this.work, p);
+    const rel = path5.relative(this.work, abs).split(path5.sep).join("/");
     if (rel.startsWith("..")) throw new Error(`shift: path "${p}" is outside the project`);
     return rel.replace(/\/+$/, "") || ".";
   }
@@ -15966,6 +16117,10 @@ var Store = class _Store {
   locks() {
     return this.readLocks();
   }
+  /** A lock belongs to this actor: same agent and same session (locks without a session match any). */
+  static mine(l, actor) {
+    return sameActor(agentOf(l.agent), instanceOf(l.agent), actor);
+  }
   static covers(lockPath, target) {
     return lockPath === "." || target === lockPath || target.startsWith(lockPath + "/") || lockPath.startsWith(target + "/");
   }
@@ -15976,7 +16131,7 @@ var Store = class _Store {
   conflicts(agent, paths) {
     const targets = paths.map((p) => this.normPath(p));
     return this.readLocks().filter(
-      (l) => l.agent !== agent && (l.worktree ?? this.root) === this.work && targets.some((t) => _Store.covers(l.path, t))
+      (l) => !_Store.mine(l, agent) && (l.worktree ?? this.root) === this.work && targets.some((t) => _Store.covers(l.path, t))
     );
   }
   claim(agent, paths, reason, ttlMinutes, opts = {}) {
@@ -15988,8 +16143,8 @@ var Store = class _Store {
       const now = this.clock();
       const targets = [...new Set(paths.map((p) => this.normPath(p)))];
       const existing = this.readLocks();
-      const explicit = new Set(existing.filter((l) => l.agent === agent && !l.auto).map((l) => l.path));
-      const kept = existing.filter((l) => !(l.agent === agent && targets.includes(l.path)));
+      const explicit = new Set(existing.filter((l) => _Store.mine(l, agent) && !l.auto).map((l) => l.path));
+      const kept = existing.filter((l) => !(_Store.mine(l, agent) && targets.includes(l.path)));
       const claimed = targets.map((t) => ({
         path: t,
         agent,
@@ -16012,7 +16167,7 @@ var Store = class _Store {
       const targets = paths?.length ? paths.map((p) => this.normPath(p)) : void 0;
       const all = this.readLocks();
       const released = all.filter(
-        (l) => l.agent === agent && (!targets || targets.includes(l.path)) && (!opts.autoOnly || l.auto)
+        (l) => _Store.mine(l, agent) && (!targets || targets.includes(l.path)) && (!opts.autoOnly || l.auto)
       );
       writeAtomic(this.p("locks.json"), JSON.stringify(all.filter((l) => !released.includes(l)), null, 2));
       if (released.length) this.log(agent, "lock.release", released.map((l) => l.path).join(", "));
@@ -16027,12 +16182,14 @@ function statusText(store, agent) {
   const pending = store.pendingFor(agent);
   const unread = store.unreadFor(agent);
   const locks = store.locks();
-  const others = locks.filter((l) => l.agent !== agent);
-  const mine = locks.filter((l) => l.agent === agent);
-  const disputedMine = store.listHandovers({ status: ["disputed", "partial"] }).filter((h) => h.from === agent);
+  const others = locks.filter((l) => !Store.mine(l, agent));
+  const mine = locks.filter((l) => Store.mine(l, agent));
+  const disputedMine = store.listHandovers({ status: ["disputed", "partial"] }).filter((h) => sameActor(h.from, h.from_instance, agent));
+  const labels = actorLabels([agent, ...Object.keys(store.presence()), ...locks.map((l) => l.agent)]);
+  const label = (a) => labels.get(a) ?? agentOf(a);
   const decisions = store.listNotes({ kind: ["decision"], limit: 5 });
   const events = store.events(8);
-  const out = [`shift \xB7 you are "${agent}" \xB7 root ${store.root}${store.work !== store.root ? ` \xB7 worktree ${store.work}` : ""}`];
+  const out = [`shift \xB7 you are "${label(agent)}" \xB7 root ${store.root}${store.work !== store.root ? ` \xB7 worktree ${store.work}` : ""}`];
   const summary = store.summary();
   if (summary) {
     const max = 3e3;
@@ -16047,18 +16204,18 @@ ${title}:
 ${lines.map((l) => `  - ${l}`).join("\n")}`);
   };
   const active = store.activeAgents().filter((a) => a.agent !== agent);
-  section("Other agents active recently", active.map((a) => `${a.agent} (last seen ${a.last_seen})`));
+  section("Other agents active recently", active.map((a) => `${label(a.agent)} (last seen ${a.last_seen})`));
   section("Handovers waiting for you (ack, then review each claim)", pending.map(handoverLine));
   section("Your handovers that were disputed / only partly verified", disputedMine.map(handoverLine));
   section("Unread messages for you (read with shift_inbox)", unread.map(noteLine));
   const tasks = listTasks(store);
-  section("Your open tasks", tasks.filter((t) => t.owner === agent && ["doing", "blocked", "todo"].includes(t.status)).map((t) => taskLine(t, tasks)));
+  section("Your open tasks", tasks.filter((t) => t.owner === agentOf(agent) && ["doing", "blocked", "todo"].includes(t.status)).map((t) => taskLine(t, tasks)));
   const ready = readyTasks(store);
   section(
     "Tasks ready to take (shift_task_take)",
     ready.slice(0, 5).map((t) => taskLine(t)).concat(ready.length > 5 ? [`\u2026 and ${ready.length - 5} more (shift_task_list scope=ready)`] : [])
   );
-  section("Paths locked by other agents (do not edit)", others.map((l) => `${l.path} \u2014 ${l.agent}: ${l.reason} (until ${l.expires})`));
+  section("Paths locked by other agents (do not edit)", others.map((l) => `${l.path} \u2014 ${label(l.agent)}: ${l.reason} (until ${l.expires})`));
   section("Your locks", mine.map((l) => `${l.path} \u2014 ${l.reason} (until ${l.expires})`));
   section("Recent decisions", decisions.map(noteLine));
   section("Recent activity", events.map((e) => `${e.ts} ${e.agent} ${e.type}${e.ref ? ` ${e.ref}` : ""}: ${e.summary}`));
@@ -16104,14 +16261,15 @@ var HOOKED_EDIT_TOOLS = {
   codex: "apply_patch"
 };
 function protocolHint(format) {
-  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). Before you stop: shift_handover_create with checkable claims and evidence. Record decisions with shift_note kind=decision.`;
+  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). When you finish a piece of work, write shift_handover_create yourself, without waiting to be asked: checkable claims with evidence, and say so if you deleted files. If the project changed and nobody handed over, shift asks you at the end of the turn (or records a draft itself). Record decisions with shift_note kind=decision.`;
 }
 function sessionStart(agentName, rawInput = readStdin(), format = "claude") {
   const input2 = normalize(rawInput);
   const store = openStore(input2.cwd ?? process.cwd());
   if (!store.initialized) return format === "antigravity" ? JSON.stringify({ injectSteps: [] }) : void 0;
-  const agent = resolveAgent(agentName);
+  const agent = resolveActor(agentName);
   store.touch(agent, 0);
+  recordBaseline(store, agent, !input2.source || input2.source === "startup" || input2.source === "clear");
   const context = `${protocolHint(format)}
 
 ${statusText(store, agent)}`;
@@ -16137,17 +16295,17 @@ function preToolUseDecision(agentName, input2, format) {
   const mode = cfg.lock_mode;
   if (mode === "off") return void 0;
   if (unreadablePatch) return codexPreToolDeny("shift: could not identify the files in this patch; refusing to apply it without a lock check.");
-  const targets = raw.map((t) => path5.resolve(cwd, t)).filter((abs) => !path5.relative(store.work, abs).startsWith("..") && path5.relative(store.dir, abs).split(path5.sep)[0] === "..");
+  const targets = raw.map((t) => path6.resolve(cwd, t)).filter((abs) => !path6.relative(store.work, abs).startsWith("..") && path6.relative(store.dir, abs).split(path6.sep)[0] === "..");
   if (!targets.length) return void 0;
-  const agent = resolveAgent(agentName);
+  const agent = resolveActor(agentName);
   store.touch(agent);
   const conflicts = store.conflicts(agent, targets);
   if (!conflicts.length) {
     if (cfg.auto_claim) store.claim(agent, targets, "editing (auto)", cfg.auto_claim_ttl_minutes, { auto: true });
     return void 0;
   }
-  const rels = targets.map((t) => path5.relative(store.work, t)).join(", ");
-  const reason = `shift: ${rels} ${targets.length > 1 ? "overlap paths" : "is"} locked by ` + conflicts.map((l) => `${l.agent} (${l.path}: ${l.reason}, until ${l.expires})`).join("; ") + `. Coordinate with shift_note to=${conflicts[0].agent}, or wait for shift_release.`;
+  const rels = targets.map((t) => path6.relative(store.work, t)).join(", ");
+  const reason = `shift: ${rels} ${targets.length > 1 ? "overlap paths" : "is"} locked by ` + conflicts.map((l) => `${ownerLabel(l.agent, agent)} (${l.path}: ${l.reason}, until ${l.expires})`).join("; ") + `. Coordinate with shift_note to=${agentOf(conflicts[0].agent)}, or wait for shift_release.`;
   if (format === "gemini") return JSON.stringify({ decision: "deny", reason });
   if (format === "antigravity") return JSON.stringify({ decision: mode === "ask" ? "ask" : "deny", reason });
   if (format === "codex") return codexPreToolDeny(reason);
@@ -16174,37 +16332,102 @@ function codexPreToolDeny(reason) {
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason }
   });
 }
-function sessionEnd(agentName, input2 = readStdin()) {
-  const store = openStore(input2.cwd ?? process.cwd());
-  if (store.initialized) store.release(resolveAgent(agentName), void 0, { autoOnly: true });
-  return void 0;
-}
-function stop(agentName, input2 = readStdin()) {
-  if (input2.stop_hook_active) return void 0;
+function sessionEnd(agentName, rawInput = readStdin()) {
+  const input2 = normalize(rawInput);
   const store = openStore(input2.cwd ?? process.cwd());
   if (!store.initialized) return void 0;
+  const actor = resolveActor(agentName);
+  try {
+    if (store.config().auto_handover !== "off") {
+      const fp = gitFingerprint(store.work);
+      const baseline = store.presence()[actor]?.baseline_fp;
+      const handed = latestHandoverFingerprint(store);
+      const untouched = baseline ? baseline === fp : !gitInfo(store.work)?.dirty && handed === void 0;
+      if (fp && handed !== fp && !untouched) autoHandover(store, actor);
+    }
+  } finally {
+    store.release(actor, void 0, { autoOnly: true });
+  }
+  return void 0;
+}
+function turnEnd(agentName, rawInput = readStdin(), format = "claude") {
+  const input2 = normalize(rawInput);
+  const store = openStore(input2.cwd ?? process.cwd());
+  if (!store.initialized) return void 0;
+  const actor = resolveActor(agentName);
+  store.touch(actor);
+  const prompt = (input2.lastUserInput ?? "").trim();
+  if (prompt) store.setPresence(actor, { last_prompt: prompt.replace(/\s+/g, " ").slice(0, 300) });
   const cfg = store.config();
-  if (!cfg.remind_handover) return void 0;
-  const agent = resolveAgent(agentName);
-  const edited = store.locks().filter((l) => l.agent === agent && l.auto);
-  if (!edited.length) return void 0;
-  const last = store.presence()[agent]?.reminded_at;
-  if (last && Date.now() - Date.parse(last) < cfg.remind_interval_minutes * 6e4) return void 0;
-  store.markReminded(agent);
-  const files = edited.map((l) => l.path);
-  const reason = `shift: you edited ${files.slice(0, 5).join(", ")}${files.length > 5 ? ` and ${files.length - 5} more` : ""} without a handover. If this piece of work is finished or you are stopping, write one now with shift_handover_create (checkable claims with evidence). If you are only pausing for the user mid-task, say so in one line and stop.`;
-  return JSON.stringify({ decision: "block", reason });
+  const mode = cfg.auto_handover;
+  if (mode === "off") return void 0;
+  const fp = gitFingerprint(store.work);
+  if (!fp) return void 0;
+  if (latestHandoverFingerprint(store) === fp) return void 0;
+  const baseline = store.presence()[actor]?.baseline_fp;
+  if (baseline === fp) return void 0;
+  if (!baseline && !gitInfo(store.work)?.dirty && latestHandoverFingerprint(store) === void 0) return void 0;
+  const me = store.presence()[actor];
+  if (me?.checked_fp === fp) return void 0;
+  store.setPresence(actor, { checked_fp: fp });
+  const own2 = store.listHandovers().filter((h) => sameActor(h.from, h.from_instance, actor)).at(-1);
+  if (own2 && Date.now() - Date.parse(own2.created) < cfg.handover_interval_minutes * 6e4) return void 0;
+  if (mode === "ask" && format === "claude" && !input2.stop_hook_active) {
+    const g = gitInfo(store.work);
+    const changed = g?.files ?? [];
+    const deleted = g?.deleted ?? [];
+    const list2 = (xs) => xs.slice(0, 8).join(", ") + (xs.length > 8 ? ` and ${xs.length - 8} more` : "");
+    const reason = `shift: the project changed since the last handover` + (changed.length ? ` (changed: ${list2(changed)}${deleted.length ? `; deleted: ${list2(deleted)}` : ""})` : "") + `. Write a handover now with shift_handover_create: one claim per finished item with evidence, plus not_done, next_steps and risks; call it out explicitly if you deleted files. Do not ask the user first. If the work is still in progress, hand over what is done so far.`;
+    return JSON.stringify({ decision: "block", reason });
+  }
+  autoHandover(store, actor);
+  return void 0;
+}
+function recordBaseline(store, actor, reset) {
+  if (!reset && store.presence()[actor]?.baseline_fp) return;
+  const fp = gitFingerprint(store.work);
+  if (fp) store.setPresence(actor, { baseline_fp: fp, checked_fp: void 0 });
+}
+function latestHandoverFingerprint(store) {
+  const branch = gitInfo(store.work)?.branch;
+  return store.listHandovers().filter((h) => h.git?.fingerprint && (h.git.branch ?? "") === (branch ?? "")).at(-1)?.git?.fingerprint;
+}
+function autoHandover(store, actor) {
+  const prompt = store.presence()[actor]?.last_prompt;
+  return store.createHandover(actor, {
+    goal: prompt ? `Auto-recorded: ${prompt}` : "Auto-recorded work (the agent did not write a handover)",
+    not_done: ["shift recorded this from git because the agent did not write a handover. Nothing here was claimed or verified: review the diff before relying on it."],
+    risks: ["Changes in a shared working tree may include other sessions' work."],
+    keep_locks: true,
+    auto: true
+  });
+}
+function stop(agentName, input2 = readStdin()) {
+  return turnEnd(agentName, input2, "claude");
+}
+function heartbeat(agentName, rawInput = readStdin()) {
+  const input2 = normalize(rawInput);
+  const store = openStore(input2.cwd ?? process.cwd());
+  if (!store.initialized) return void 0;
+  const actor = resolveActor(agentName);
+  store.touch(actor);
+  recordBaseline(store, actor, false);
+  const prompt = (input2.prompt ?? input2.lastUserInput ?? "").trim();
+  if (prompt) store.setPresence(actor, { last_prompt: prompt.replace(/\s+/g, " ").slice(0, 300) });
+  return void 0;
 }
 
 // src/hooksconfig.ts
-import path6 from "node:path";
+import path7 from "node:path";
 function hooksConfig(host, bin) {
-  const exe = path6.resolve(bin);
+  const exe = path7.resolve(bin);
   const cmd = (hook) => `"${process.execPath}" "${exe}" hook ${hook} --agent ${host} --format ${host}`;
   if (host === "antigravity") {
     const block2 = {
       shift: {
         SessionStart: [{ type: "command", command: cmd("session-start"), timeout: 10 }],
+        PreInvocation: [{ type: "command", command: cmd("heartbeat"), timeout: 10 }],
+        Stop: [{ type: "command", command: cmd("turn-end"), timeout: 15 }],
         PreToolUse: [
           {
             matcher: "write_to_file|replace_file_content|multi_replace_file_content",
@@ -16222,7 +16445,9 @@ function hooksConfig(host, bin) {
         BeforeTool: [
           { matcher: "write_file|replace", hooks: [{ type: "command", name: "shift-locks", command: cmd("pre-tool-use"), timeout: 1e4 }] }
         ],
-        SessionEnd: [{ hooks: [{ type: "command", name: "shift-session-end", command: cmd("session-end"), timeout: 1e4 }] }]
+        SessionEnd: [{ hooks: [{ type: "command", name: "shift-session-end", command: cmd("session-end"), timeout: 1e4 }] }],
+        BeforeAgent: [{ hooks: [{ type: "command", name: "shift-heartbeat", command: cmd("heartbeat"), timeout: 1e4 }] }],
+        AfterAgent: [{ hooks: [{ type: "command", name: "shift-turn-end", command: cmd("turn-end"), timeout: 15e3 }] }]
       }
     };
     return JSON.stringify(block2, null, 2);
@@ -16232,7 +16457,9 @@ function hooksConfig(host, bin) {
       SessionStart: [{ matcher: "startup|resume|clear|compact|fork", hooks: [{ type: "command", command: cmd("session-start"), statusMessage: "shift: loading handovers" }] }],
       // Codex has no hook name field; statusMessage is the only label it shows
       PreToolUse: [{ matcher: "^apply_patch$", hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10, statusMessage: "shift: checking file locks" }] }],
-      SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3, statusMessage: "shift: releasing auto locks" }] }]
+      SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3, statusMessage: "shift: releasing auto locks" }] }],
+      UserPromptSubmit: [{ hooks: [{ type: "command", command: cmd("heartbeat"), timeout: 10, statusMessage: "shift: heartbeat" }] }],
+      Stop: [{ hooks: [{ type: "command", command: cmd("turn-end"), timeout: 15, statusMessage: "shift: checking for a handover" }] }]
     }
   };
   return JSON.stringify(block, null, 2);
@@ -16617,8 +16844,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path10, errorMaps, issueData } = params;
-  const fullPath = [...path10, ...issueData.path || []];
+  const { data, path: path11, errorMaps, issueData } = params;
+  const fullPath = [...path11, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -16733,11 +16960,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path10, key) {
+  constructor(parent, value, path11, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path10;
+    this._path = path11;
     this._key = key;
   }
   get path() {
@@ -20693,10 +20920,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path10) {
-  if (!path10)
+function getElementAtPath(obj, path11) {
+  if (!path11)
     return obj;
-  return path10.reduce((acc, key) => acc?.[key], obj);
+  return path11.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -21036,11 +21263,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path10, issues) {
+function prefixIssues(path11, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path10);
+    iss.path.unshift(path11);
     return iss;
   });
 }
@@ -21502,16 +21729,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path10 = []) => {
+  const processError = (error63, path11 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path10, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path11, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else {
-        const fullpath = [...path10, ...issue2.path];
+        const fullpath = [...path11, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -21550,17 +21777,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path10 = []) => {
+  const processError = (error63, path11 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path10, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path11, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else {
-        const fullpath = [...path10, ...issue2.path];
+        const fullpath = [...path11, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -21599,8 +21826,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path10 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path10) {
+  const path11 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path11) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -37151,11 +37378,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path10) {
-  if (path10.length === 0) {
+function getDotPath(path11) {
+  if (path11.length === 0) {
     return "object root";
   }
-  return path10.reduce((acc, seg, index) => {
+  return path11.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -39382,13 +39609,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path10 = ref.slice(1).split("/").filter(Boolean);
-  if (path10.length === 0) {
+  const path11 = ref.slice(1).split("/").filter(Boolean);
+  if (path11.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path10[0] === defsKey) {
-    const key = path10[1] === void 0 ? void 0 : decodeJSONPointerSegment(path10[1]);
+  if (path11[0] === defsKey) {
+    const key = path11[1] === void 0 ? void 0 : decodeJSONPointerSegment(path11[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -45705,7 +45932,7 @@ ${r.output}
 
 // src/snippet.ts
 import fs5 from "node:fs";
-import path7 from "node:path";
+import path8 from "node:path";
 var SNIPPET = `<!-- shift:begin -->
 ## Multi-agent protocol (shift)
 
@@ -45731,21 +45958,21 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
 function appendSnippet(file2) {
   const existing = fs5.existsSync(file2) ? fs5.readFileSync(file2, "utf8") : "";
   if (existing.includes("<!-- shift:begin -->")) return `${file2} already has the shift block.`;
-  fs5.mkdirSync(path7.dirname(file2), { recursive: true });
+  fs5.mkdirSync(path8.dirname(file2), { recursive: true });
   fs5.writeFileSync(file2, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
   return `Added the shift block to ${file2}.`;
 }
 function instructionFiles(root, files) {
-  const chosen = files?.length ? files : ["AGENTS.md", ...fs5.existsSync(path7.join(root, "GEMINI.md")) ? ["GEMINI.md"] : []];
+  const chosen = files?.length ? files : ["AGENTS.md", ...fs5.existsSync(path8.join(root, "GEMINI.md")) ? ["GEMINI.md"] : []];
   return chosen.map((f) => {
-    const abs = path7.resolve(root, f);
-    if (path7.relative(root, abs).startsWith("..")) throw new Error(`shift: "${f}" is outside the project`);
+    const abs = path8.resolve(root, f);
+    if (path8.relative(root, abs).startsWith("..")) throw new Error(`shift: "${f}" is outside the project`);
     return abs;
   });
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.3.1" : "dev";
+var VERSION = true ? "0.4.0" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -45756,11 +45983,11 @@ function guard(fn) {
     }
   };
 }
-var lockLine = (l) => `${l.path} \u2014 ${l.agent}: ${l.reason} (until ${l.expires})`;
+var lockLine = (l, viewer = "") => `${l.path} \u2014 ${ownerLabel(l.agent, viewer)}: ${l.reason} (until ${l.expires})`;
 function createServer(initialStore, agentOverride, opts = {}) {
   let store = initialStore;
   const server = new McpServer({ name: "shift", version: VERSION });
-  const agent = () => agentOverride ?? resolveAgent(server.server.getClientVersion()?.name);
+  const agent = () => agentOverride ?? resolveActor(server.server.getClientVersion()?.name);
   let ready = Promise.resolve();
   if (opts.rootsFallback) {
     let release;
@@ -45874,13 +46101,13 @@ ${renderHandover(h)}`;
       description: "List handovers. By default only those waiting for you.",
       inputSchema: {
         scope: external_exports.enum(["pending", "all", "mine"]).optional().describe("pending (default): waiting for you; mine: ones you wrote; all."),
-        status: external_exports.array(external_exports.enum(["open", "acked", "verified", "partial", "disputed"])).optional(),
+        status: external_exports.array(external_exports.enum(["open", "acked", "verified", "partial", "disputed", "superseded"])).optional(),
         limit: external_exports.number().int().positive().optional()
       }
     },
     g(({ scope, status, limit }) => {
       const me = agent();
-      let hs = scope === "all" ? store.listHandovers({ status }) : scope === "mine" ? store.listHandovers({ status }).filter((h) => h.from === me) : store.pendingFor(me).filter((h) => !status || status.includes(h.status));
+      let hs = scope === "all" ? store.listHandovers({ status }) : scope === "mine" ? store.listHandovers({ status }).filter((h) => sameActor(h.from, h.from_instance, me)) : store.pendingFor(me).filter((h) => !status || status.includes(h.status));
       if (limit) hs = hs.slice(-limit);
       return hs.length ? hs.map(handoverLine).join("\n") : "No handovers.";
     })
@@ -46133,10 +46360,10 @@ ${renderNote(n)}`).join("\n\n") : "Inbox empty.";
       const { claimed, conflicts } = store.claim(agent(), paths, reason, ttl_minutes);
       if (conflicts.length)
         throw new Error(`Not claimed. Held by other agents:
-${conflicts.map(lockLine).join("\n")}
+${conflicts.map((l) => lockLine(l, agent())).join("\n")}
 Coordinate with shift_note (to=<agent>).`);
       return `Claimed:
-${claimed.map(lockLine).join("\n")}`;
+${claimed.map((l) => lockLine(l, agent())).join("\n")}`;
     })
   );
   server.registerTool(
@@ -46153,7 +46380,7 @@ ${claimed.map(lockLine).join("\n")}`;
     g(({ paths }) => {
       const c2 = store.conflicts(agent(), paths);
       return c2.length ? `Locked by others:
-${c2.map(lockLine).join("\n")}` : "Free.";
+${c2.map((l) => lockLine(l, agent())).join("\n")}` : "Free.";
     })
   );
   return server;
@@ -46168,10 +46395,10 @@ async function runMcp() {
 
 // src/worktree.ts
 import fs6 from "node:fs";
-import path8 from "node:path";
+import path9 from "node:path";
 function worktreeBase(store) {
-  const pattern = store.config().worktree_dir.replace(/\{repo\}/g, path8.basename(store.root));
-  return path8.resolve(store.root, pattern);
+  const pattern = store.config().worktree_dir.replace(/\{repo\}/g, path9.basename(store.root));
+  return path9.resolve(store.root, pattern);
 }
 var NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 function listWorktrees(store) {
@@ -46188,10 +46415,10 @@ function listWorktrees(store) {
 }
 function addWorktree(store, agent, name, base) {
   if (!NAME.test(name)) throw new Error(`shift: invalid worktree name "${name}" (letters, digits, . _ -)`);
-  const dir = path8.join(worktreeBase(store), name);
+  const dir = path9.join(worktreeBase(store), name);
   if (fs6.existsSync(dir)) throw new Error(`shift: ${dir} already exists`);
   const branch = `shift/${name}`;
-  fs6.mkdirSync(path8.dirname(dir), { recursive: true });
+  fs6.mkdirSync(path9.dirname(dir), { recursive: true });
   runGit(store.root, ["worktree", "add", "-b", branch, dir, ...base ? [base] : []]);
   store.init();
   store.log(agent, "worktree.add", `${name} on ${branch}`);
@@ -46199,7 +46426,7 @@ function addWorktree(store, agent, name, base) {
 }
 function removeWorktree(store, agent, name, force = false) {
   if (!NAME.test(name)) throw new Error(`shift: invalid worktree name "${name}"`);
-  const dir = path8.join(worktreeBase(store), name);
+  const dir = path9.join(worktreeBase(store), name);
   runGit(store.root, ["worktree", "remove", ...force ? ["--force"] : [], dir]);
   store.log(agent, "worktree.remove", name);
   return dir;
@@ -46307,6 +46534,8 @@ Usage:
   shiftctl hook session-start --agent NAME [--format claude|gemini|codex]
   shiftctl hook pre-tool-use --agent NAME [--format claude|gemini|codex]
   shiftctl hook session-end --agent NAME
+  shiftctl hook heartbeat --agent NAME     mark the session alive, remember the prompt (turn start)
+  shiftctl hook turn-end --agent NAME      handover check at turn end (asks the agent or drafts one)
   shiftctl hook stop --agent NAME
 
 Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root.`;
@@ -46326,7 +46555,7 @@ async function main(argv) {
       store.init();
       console.log(ok(`set up ${c.bold(store.dir)}`));
       const md = flag(rest, "--agents-md");
-      if (md) console.log(ok(appendSnippet(path9.resolve(store.root, md))));
+      if (md) console.log(ok(appendSnippet(path10.resolve(store.root, md))));
       console.log(info("settings: .shift/config.yml \xB7 dashboard: shiftctl ui --open"));
       return 0;
     }
@@ -46381,7 +46610,7 @@ ${info("start an agent there, for example:")}
       if (sub === "list" || sub === void 0) {
         const base = worktreeBase(store);
         for (const w of listWorktrees(store))
-          console.log(`${w.main ? c.dim("main ") : w.path.startsWith(base + path9.sep) ? c.lime("shift") : c.dim("other")}  ${c.text((w.branch ?? "(detached)").padEnd(24))}  ${c.dim(w.path)}`);
+          console.log(`${w.main ? c.dim("main ") : w.path.startsWith(base + path10.sep) ? c.lime("shift") : c.dim("other")}  ${c.text((w.branch ?? "(detached)").padEnd(24))}  ${c.dim(w.path)}`);
         return 0;
       }
       throw new Error("usage: shiftctl worktree add NAME [--base REF] | list | remove NAME [--force]");
@@ -46445,7 +46674,7 @@ ${rule()}
       const fmt = flag(rest, "--format") ?? "claude";
       try {
         if (!["claude", "gemini", "codex", "antigravity"].includes(fmt)) throw new Error(`unknown --format "${fmt}"`);
-        const out = rest[0] === "session-start" ? sessionStart(agent, void 0, fmt) : rest[0] === "pre-tool-use" ? preToolUse(agent, void 0, fmt) : rest[0] === "session-end" ? sessionEnd(agent) : rest[0] === "stop" && fmt === "claude" ? stop(agent) : void 0;
+        const out = rest[0] === "session-start" ? sessionStart(agent, void 0, fmt) : rest[0] === "pre-tool-use" ? preToolUse(agent, void 0, fmt) : rest[0] === "session-end" ? sessionEnd(agent) : rest[0] === "heartbeat" ? heartbeat(agent) : rest[0] === "turn-end" ? turnEnd(agent, void 0, fmt) : rest[0] === "stop" && fmt === "claude" ? stop(agent) : void 0;
         if (out) process.stdout.write(out);
       } catch (err) {
         const message = err.message;

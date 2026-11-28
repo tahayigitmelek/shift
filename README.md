@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -33,7 +33,8 @@ agent **verifies** those claims before trusting them; claims that carry a comman
 running it. Work is split into **tasks** on a shared board, files are **locked** while an agent
 edits them, and agents leave **notes** (decisions, warnings, questions) for each other and for you.
 Old history is **compacted** into a rolling project summary, and every agent builds a **track
-record** of how often its claims hold up.
+record** of how often its claims hold up. Several sessions of the same AI (two Claude Code windows,
+two `agy` terminals) are told apart automatically.
 
 Everything is plain files in `.shift/` inside your project. No daemon, no database, no account.
 Every agent talks to it through one MCP server.
@@ -195,15 +196,23 @@ Restart Claude Code. You get:
 
 ### Codex
 
-Codex setup is manual; this repository does not currently ship an installable Codex plugin manifest.
+Codex setup is manual; there is no Codex plugin, so no slash commands: ask Codex in plain words
+("open the shift dashboard", "check shift status") and it calls the matching tool.
 
-Add the server to `~/.codex/config.toml`:
+Add the server to `~/.codex/config.toml`. The launcher in `antigravity/scripts/shift` finds `node`
+on its own, so the config survives Node upgrades (with the Claude Code plugin installed it is at
+`~/.claude/plugins/marketplaces/shift/antigravity/scripts/shift`):
 
 ```toml
 [mcp_servers.shift]
-command = "node"
-args = ["/path/to/shift/dist/shiftctl.mjs", "mcp"]
+command = "sh"
+args = ["/path/to/shift/antigravity/scripts/shift", "mcp"]
+
+[mcp_servers.shift.env]
+SHIFT_AGENT = "codex"
 ```
+
+Check it with `codex mcp list`.
 
 Add the protocol to the project's `AGENTS.md` (see [Quick start](#quick-start)).
 
@@ -223,6 +232,10 @@ complete the lock check (fail closed). In projects without `.shift/`, or with `l
 never blocks anything. It does not intercept shell-based writes, so use `shift_claim` before editing
 through a shell.
 Codex has no "ask" decision yet, so `lock_mode: ask` acts as `deny` there.
+
+Codex shows these hooks as "unnamed hook": its hook format has no name field. Each one carries a
+`statusMessage` ("shift: checking file locks", ...) that Codex shows while it runs. Codex runs the
+session-start hook with the first message of a session, so an idle new session is not "active" yet.
 
 ### Antigravity CLI (plugin)
 
@@ -360,7 +373,9 @@ can open it:
 file, so you never end up with one page per agent:
 
 - **Live.** Once the dashboard has been opened, every change any agent makes (a handover, review,
-  task, note, lock) re-renders it, and the page reloads itself every 5 seconds. Open cards, the
+  task, note, lock, or just a heartbeat) re-renders it, and the page reloads itself every 5 seconds.
+  The header shows when the data last changed ("live · updated 12s ago"), and the active-agents
+  card names who is active right now, computed from the clock. Open cards, the
   filter and the scroll position survive the reload; it never reloads while you type in the filter.
 - **One tab.** If two agents are asked to open it at the same time, only the first opens a browser
   tab; the second answers that the same live page is already open. Pass `force: true`
@@ -470,8 +485,9 @@ explicitly:
 
 Locks expire after `lock_ttl_minutes` (default 120), so a crashed agent cannot block a path forever.
 
-For two instances of the **same** AI (two Claude sessions), give each a name, for example
-`SHIFT_AGENT=claude-a claude` and `SHIFT_AGENT=claude-b claude`. See [Agent identity](#agent-identity).
+Two sessions of the **same** AI (two Claude Code windows) work the same way: each session is told
+apart automatically, locks between them are enforced, and the dashboard lists them as `claude #1`
+and `claude #2`. See [Agent identity](#agent-identity).
 
 ### Parallel in separate worktrees
 
@@ -569,6 +585,7 @@ Lifecycle:
 
 ```
 open ──ack──▶ acked ──review──▶ verified | partial | disputed
+  └─ a newer handover from the same session to the same target ──▶ superseded
 ```
 
 - **ack** marks the handover as taken, so another agent does not also start on it. Only one
@@ -720,13 +737,35 @@ Every MCP tool call and every Claude Code hook call is a heartbeat, stored in
 Each handover counts by its latest review. The dispute rate is `disputed / (confirmed + disputed)`,
 so unverified claims do not dilute it. Use it to decide how closely to check an agent's claims.
 
-### Handover reminder
+### Automatic handovers
 
-With `remind_handover: true`, the Claude Code `Stop` hook checks, when Claude ends its turn, whether
-Claude still holds auto locks. That means it edited files and has not written a handover since,
-because a handover releases them. If so, it asks Claude once to write a handover if the work is
-finished, or to say in one line that it is only pausing. It reminds at most once per
-`remind_interval_minutes` (default 60), and never twice in the same turn. Off by default.
+You should not have to type `/shift:handover`. Agents are told to hand over on their own, and shift
+backs that up at the end of every turn:
+
+1. The turn-end hook fingerprints the working tree (HEAD, status, diff; `.shift/` excluded) and
+   compares it with the newest handover on the branch and with the state the session started from.
+   Deletions and shell edits count, not just edit tools.
+2. If nothing changed, nothing happens. If the project changed and nobody handed over:
+   - **Claude Code** (`auto_handover: ask`, the default): the turn does not end yet. Claude is told
+     what changed and what was deleted, and writes the handover itself, with claims, without asking you.
+   - **Codex, Antigravity, Gemini CLI**, or Claude declining: shift records a **draft handover**
+     from git: changed and deleted files, your last prompt as the goal, no claims, and a note that
+     nothing in it was verified. It is marked `auto` on the dashboard.
+3. Session end does the same check, so work left at the end of a session is never lost.
+
+Limits on noise:
+
+- Each working-tree state is handled once per session.
+- A session that handed over less than `handover_interval_minutes` (default 15) ago is not asked
+  again; session end catches whatever is left.
+- An unclaimed handover is **superseded** by the next one from the same session to the same target,
+  so the pending list holds one current handover per session, not a pile of snapshots.
+- A session is never blamed for changes that were there before it started (the baseline is reset on
+  a new session, kept across resume and compaction).
+
+`auto_handover: draft` records drafts everywhere without asking; `off` disables all of it. Without
+git, shift cannot see changes and stays silent. The last prompt (first 300 characters) is kept in
+`presence.json` (git-ignored) and becomes the goal of a draft, so it ends up in `.shift/handovers/`.
 
 ### Worktrees
 
@@ -809,8 +848,25 @@ resolved in this order:
 
 3. `unknown`.
 
-The Claude Code hooks use the same rules, so the hooks and the MCP server always agree on the name.
-Use `SHIFT_AGENT` whenever you run two instances of the same AI, or if you want custom names.
+The hooks use the same rules, so the hooks and the MCP server always agree on the name.
+Antigravity reports as `antigravity` (the plugin also sets `SHIFT_AGENT=antigravity`).
+
+**Sessions.** Several sessions of the same AI share the agent name but are separate *actors*. shift
+walks up the process tree to the nearest agent host process (`claude`, `codex`, `agy`, `gemini`,
+...) and uses its PID as the session id, for example `claude#1471`. The MCP server and the hooks of
+one session sit under the same host process, so both find the same id without any setup.
+
+| What | Keyed by |
+|------|----------|
+| Locks, presence, auto-lock release | session (`claude#1471`) |
+| "Your own handover" (cannot ack or review it), unread notes | session: another Claude session *can* take over your handover |
+| Handover addressing (`to`), task owners, notes' `to`, track record | agent name (`claude`) |
+
+The dashboard and `shift_status` label sessions `claude #1`, `claude #2` when there are several, and
+a lock held by a sibling reads "claude (another session)". Locks written without a session (older
+versions, Windows, where there is no `ps`) count as belonging to every session of that agent.
+Override the session id with `SHIFT_INSTANCE` (empty disables detection). `SHIFT_AGENT` still works
+for custom names.
 
 ## MCP tool reference
 
@@ -850,8 +906,9 @@ Errors come back as MCP tool errors (`isError: true`) with a readable message, f
 | `.mcp.json` | Starts `shiftctl mcp` with the plugin |
 | `SessionStart` hook | Injects the protocol summary and `shift_status` output into Claude's context. Silent if the project has no `.shift/` |
 | `PreToolUse` hook (`Edit\|Write\|MultiEdit\|NotebookEdit`) | If the target file is locked by another agent, returns `deny` or `ask` per `lock_mode`, with the holder and reason. Otherwise, with `auto_claim`, locks the file for Claude |
-| `SessionEnd` hook | Releases Claude's automatic locks; explicit claims stay |
-| `Stop` hook | Opt-in handover reminder (`remind_handover`) |
+| `SessionEnd` hook | Records a draft handover if work is left undescribed, then releases Claude's automatic locks; explicit claims stay |
+| `UserPromptSubmit` hook | Heartbeat, so a session that only reads or runs commands still shows as active |
+| `Stop` hook | Heartbeat, and the [automatic handover](#automatic-handovers) check: tells Claude to hand over when the project changed |
 | `/shift:init [files]` | Creates `.shift/` and adds the protocol block to the instruction files |
 | `/shift:ui` | Writes and opens the dashboard |
 | `/shift:handover [agent] [context]` | Re-checks the work, releases locks, writes a handover with evidence-backed claims |
@@ -862,6 +919,19 @@ Errors come back as MCP tool errors (`isError: true`) with a readable message, f
 | `shift-protocol` skill | When to use which tool, and the rules: verify, don't trust; respect locks; keep what matters when compacting |
 
 Hooks never break your session: on any internal error they print a message to stderr and exit 0.
+
+### Antigravity plugin
+
+The `antigravity/` folder is generated by `npm run build` from the same commands and skills, so the
+two plugins never drift apart.
+
+| Part | What it does |
+|------|--------------|
+| `plugin.json` | Name, version, logo |
+| `mcp_config.json` | Starts the MCP server through `scripts/shift` with `SHIFT_AGENT=antigravity` |
+| `hooks.json` | `SessionStart` (context as an injected system step), `PreInvocation` (heartbeat), `Stop` (draft handover when the project changed) and `PreToolUse` on `write_to_file`, `replace_file_content`, `multi_replace_file_content` |
+| `skills/<name>/SKILL.md` | One skill per command; Antigravity shows them as `/shift:init`, `/shift:status`, `/shift:plan`, `/shift:tasks`, `/shift:handover`, `/shift:review`, `/shift:ui`, plus `shift-protocol` |
+| `scripts/shift` | Launcher that finds `node` (PATH, nvm, Homebrew, Volta, fnm) and runs the bundled `scripts/shiftctl.mjs` |
 
 ## CLI reference
 
@@ -877,7 +947,8 @@ shiftctl worktree list | remove NAME [--force]
 shiftctl note "TEXT" [--to A] [--kind K] [--ref ID]
                                         Leave a note or message as "human"
 shiftctl inbox                          Read messages sent to "human"
-shiftctl hooks-config gemini|codex      Print the hooks block for that agent's config
+shiftctl hooks-config antigravity|codex|gemini
+                                        Print the hooks block for that agent's config (JSON on stdout)
 shiftctl snippet                        Print the protocol block for AGENTS.md / GEMINI.md / rules
 shiftctl verify ID [--yes] [--record] [--agent NAME]
                                         Run a handover's claim commands (asks first unless --yes);
@@ -898,6 +969,7 @@ Environment variables:
 | `SHIFT_AGENT` | Overrides the agent name |
 | `SHIFT_ROOT` | Overrides the project root |
 | `CLAUDE_PROJECT_DIR` | Set by Claude Code; used as the starting point to find the root |
+| `SHIFT_INSTANCE` | Overrides the session id (host PID); empty turns session detection off |
 
 The project root is `SHIFT_ROOT`, otherwise the nearest ancestor directory that contains
 `.shift/`, otherwise the git top level, otherwise the current directory.
@@ -918,8 +990,8 @@ verify_timeout_seconds: 300
 compact_threshold: 20
 presence_active_minutes: 10
 presence_stale_minutes: 20
-remind_handover: false
-remind_interval_minutes: 60
+auto_handover: ask
+handover_interval_minutes: 15
 worktree_dir: ../{repo}.worktrees
 notify: false
 notify_command: []
@@ -936,8 +1008,8 @@ notify_command: []
 | `compact_threshold` | integer | `20` | `shift_status` suggests compaction when this many items can be folded |
 | `presence_active_minutes` | integer | `10` | An agent seen within this window is listed as active |
 | `presence_stale_minutes` | integer | `20` | Auto locks of an agent silent this long stop counting |
-| `remind_handover` | boolean | `false` | Enable the Claude Code `Stop` hook reminder |
-| `remind_interval_minutes` | integer | `60` | Minimum time between two reminders |
+| `auto_handover` | `ask`, `draft`, `off` | `ask` | [Automatic handovers](#automatic-handovers): ask the agent (Claude Code) or record a draft |
+| `handover_interval_minutes` | integer | `15` | Do not ask a session that handed over this recently; session end catches the rest |
 | `worktree_dir` | path | `../{repo}.worktrees` | Where `shiftctl worktree add` creates worktrees, relative to the project |
 | `notify` | boolean | `false` | Desktop notifications, see [Notifications](#notifications) |
 | `notify_command` | list of strings | `[]` | Custom notifier command; title and message are appended |
@@ -1070,8 +1142,24 @@ minimal design system: a developer utility with 8-bit details, not a game.
 **The agent shows up as `unknown`.** Its MCP client does not report a name. Set `SHIFT_AGENT` in
 the environment the agent runs in, or in the MCP server config (`"env": { "SHIFT_AGENT": "name" }`).
 
-**Two Claude sessions see each other as the same agent.** Both are `claude`. Start each with its
-own `SHIFT_AGENT`.
+**Two sessions of the same AI look like one agent.** Session detection needs `ps` (macOS, Linux) and
+a known host process. On Windows, or with an unusual host, start each session with its own
+`SHIFT_AGENT` or `SHIFT_INSTANCE`.
+
+**"Timed out waiting for the MCP server to complete its startup handshake".** The host could not
+start `node`: desktop apps do not inherit your shell's PATH (nvm, Homebrew). Use the absolute path
+of `node` (`which node`), or the `antigravity/scripts/shift` launcher, which finds it.
+
+**An agent does not show up as active.** Presence comes from shift tool calls and from hooks: session
+start, every file edit, and a heartbeat at each turn boundary (Claude Code and Codex: prompt submitted
+and turn finished; Antigravity: each invocation; Gemini CLI: before each agent run). An agent that
+only reads files during one very long turn can still turn idle after `presence_active_minutes`.
+Codex runs its hooks only after you trust them with `/hooks`, and only once the session gets its
+first message. The dashboard decides who is active from the clock, so a session silent for
+`presence_active_minutes` turns idle by itself.
+
+**`agy` says "Sign-in update needed".** That is Antigravity's own Google sign-in asking for new
+permissions, not shift. Run `/logout` in `agy` and sign in again.
 
 **The session start context does not appear.** The hook is silent until `.shift/` exists. Run
 `shiftctl init`, or make any shift write first. Check that the plugin is enabled with `/plugin`.
@@ -1092,8 +1180,8 @@ session ends or Claude writes a handover. Lower the TTL, or set `auto_claim: fal
 metacharacters. Run it yourself, or add its prefix to `verify_allow` if you trust it. Commands with
 `&&` or pipes never run automatically: wrap them in a script and allowlist the script.
 
-**The `Stop` hook reminder is annoying in a long conversation.** Raise `remind_interval_minutes`, or
-set `remind_handover: false`.
+**Claude is asked for handovers too often.** Raise `handover_interval_minutes`, or set
+`auto_handover: draft` (shift records drafts and never interrupts) or `off`.
 
 **`timed out waiting for .../.mutex`.** A process died while holding the mutex. It is broken
 automatically after 10 seconds; if it persists, delete `.shift/.mutex/`.
@@ -1128,7 +1216,7 @@ Source layout:
 |------|------|
 | `src/store.ts` | Core: handovers, reviews, notes, locks, presence, compaction, event log |
 | `src/mcp.ts` | MCP server and tool definitions |
-| `src/hooks.ts` | `SessionStart`, `PreToolUse` (lock check, auto-claim, apply_patch parsing), `SessionEnd`, `Stop`; output for Claude Code, Gemini CLI, Codex |
+| `src/hooks.ts` | `SessionStart`, `PreToolUse` (lock check, auto-claim, apply_patch parsing), `SessionEnd`, `Stop`; output for Claude Code, Antigravity, Codex, Gemini CLI |
 | `src/summary.ts` | The status overview used by `shift_status` and the hook |
 | `src/render.ts` | Frontmatter documents and markdown rendering |
 | `src/verify.ts` | Claim command allowlist, execution and verdicts |
@@ -1143,9 +1231,10 @@ Source layout:
 | `scripts/antigravity-plugin.mjs` | Generates the Antigravity plugin in `antigravity/` from the Claude commands and skills |
 | `src/hooksconfig.ts` | Paste-ready hook configs for Gemini CLI and Codex |
 | `src/git.ts` | Git branch, HEAD, changed files |
-| `src/identity.ts` | Agent name resolution |
+| `src/identity.ts` | Agent names, session (host PID) detection, actor labels |
 | `src/fsutil.ts` | Atomic writes, mutex, ids |
 | `src/cli.ts` | `shiftctl` entry point |
+| `antigravity/` | Generated Antigravity plugin (do not edit by hand) |
 | `docs/design.md` | Design notes |
 
 Validate the plugin manifest with `claude plugin validate .`.

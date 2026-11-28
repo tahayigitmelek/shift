@@ -28,7 +28,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/shiftctl.mjs\" hook stop --agent claude-code",
-            "timeout": 10
+            "timeout": 20
           }
         ]
       }
@@ -40,6 +40,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/shiftctl.mjs\" hook pre-tool-use --agent claude-code",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/shiftctl.mjs\" hook heartbeat --agent claude-code",
             "timeout": 10
           }
         ]

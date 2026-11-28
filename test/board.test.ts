@@ -140,30 +140,3 @@ describe("presence", () => {
     expect(fs.readFileSync(path.join(root, ".shift/.gitignore"), "utf8")).toContain("presence.json");
   });
 });
-
-describe("stop hook reminder", () => {
-  const edit = (f: string) => preToolUse("claude-code", { cwd: root, tool_name: "Edit", tool_input: { file_path: path.join(root, f) } });
-
-  it("is off by default", () => {
-    edit("a.ts");
-    expect(stop("claude-code", { cwd: root })).toBeUndefined();
-  });
-
-  it("reminds once when edits are not handed over, never inside a stop-hook loop", () => {
-    setConfig({ remind_handover: true });
-    expect(stop("claude-code", { cwd: root })).toBeUndefined(); // nothing edited
-    edit("a.ts");
-    expect(stop("claude-code", { cwd: root, stop_hook_active: true })).toBeUndefined();
-    const out = JSON.parse(stop("claude-code", { cwd: root })!);
-    expect(out.decision).toBe("block");
-    expect(out.reason).toContain("a.ts");
-    expect(stop("claude-code", { cwd: root })).toBeUndefined(); // within remind interval
-  });
-
-  it("stays quiet after a handover", () => {
-    setConfig({ remind_handover: true });
-    edit("a.ts");
-    store.createHandover("claude", { goal: "g" });
-    expect(stop("claude-code", { cwd: root })).toBeUndefined();
-  });
-});
