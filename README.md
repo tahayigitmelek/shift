@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -154,7 +154,8 @@ session-start context and lock enforcement.
 |-------|:---:|:---:|:---:|-------|
 | **Claude Code** | ■ | ■ | ■ | plugin: `/plugin install shift@shift` |
 | **Codex** | ■ | ■ | ■ (`apply_patch`) | MCP config + `shiftctl hooks-config codex` |
-| **Gemini CLI** | ■ | ■ | ■ (`write_file`, `replace`) | MCP config + `shiftctl hooks-config gemini` |
+| **Antigravity CLI** (`agy`) | ■ | ■ | ■ (`write_to_file`, `replace_file_content`, `multi_replace_file_content`) | plugin: `agy plugin install …/shift/tree/main/antigravity` |
+| **Gemini CLI** (legacy) | ■ | ■ | ■ (`write_file`, `replace`) | MCP config + `shiftctl hooks-config gemini` |
 | **Cursor** | ■ | via rules | □ | MCP config + rules file |
 | **Any MCP client** | ■ | via instructions | □ | `node dist/shiftctl.mjs mcp` |
 
@@ -194,6 +195,8 @@ Restart Claude Code. You get:
 
 ### Codex
 
+Codex setup is manual; this repository does not currently ship an installable Codex plugin manifest.
+
 Add the server to `~/.codex/config.toml`:
 
 ```toml
@@ -210,13 +213,66 @@ Optional, to get the session start context and lock enforcement in Codex too:
 shiftctl hooks-config codex
 ```
 
-prints a `hooks.json` block (SessionStart, a PreToolUse hook on `apply_patch`, SessionEnd). Save it
-as `.codex/hooks.json` in the project or `~/.codex/hooks.json`, merging with existing hooks, then
-review and trust it with `/hooks` in Codex: Codex skips new hooks until you do. The lock hook reads
-the file paths from the patch text (`*** Update File:`, `*** Add File:`, `*** Delete File:`,
-`*** Move to:`). Codex has no "ask" decision yet, so `lock_mode: ask` acts as `deny` there.
+prints valid JSON for `hooks.json` (SessionStart, a PreToolUse hook on `apply_patch`, SessionEnd).
+Merge its `hooks` object with existing hooks, then save it as `.codex/hooks.json` in the project or
+`~/.codex/hooks.json`. Project-local hooks require a trusted project, and you must review and trust
+the hook with `/hooks` before it runs. Session context also loads after a fork. The lock hook reads
+paths from patch text (`*** Update File:`, `*** Add File:`, `*** Delete File:`, `*** Move to:`);
+in a project that uses shift with locks on, it denies patches when it cannot identify their paths or
+complete the lock check (fail closed). In projects without `.shift/`, or with `lock_mode: off`, it
+never blocks anything. It does not intercept shell-based writes, so use `shift_claim` before editing
+through a shell.
+Codex has no "ask" decision yet, so `lock_mode: ask` acts as `deny` there.
 
-### Gemini CLI
+### Antigravity CLI (plugin)
+
+Google's successor to Gemini CLI. Install the plugin:
+
+```bash
+agy plugin install https://github.com/tahayigitmelek/shift/tree/main/antigravity
+```
+
+Then run `/skills reload` in `agy`. You get the MCP tools, the session-start context, lock
+enforcement on `write_to_file`, `replace_file_content` and `multi_replace_file_content`, and these
+slash commands (Antigravity turns each plugin skill into one; it has no `/name:sub` form):
+
+```
+/shift-init   /shift-status   /shift-plan   /shift-tasks   /shift-handover   /shift-review   /shift-ui
+```
+
+The plugin finds `node` itself (nvm, Homebrew, Volta, fnm), so it also works from the Antigravity app,
+which does not inherit your shell's PATH. Update it with `agy plugin install` again after a new
+release.
+
+Without the plugin, add the server to `~/.gemini/config/mcp_config.json` (or
+`.agents/mcp_config.json` in the project):
+
+```json
+{
+  "mcpServers": {
+    "shift": {
+      "command": "/absolute/path/to/node",
+      "args": ["/path/to/shift/dist/shiftctl.mjs", "mcp"],
+      "env": { "SHIFT_AGENT": "antigravity" }
+    }
+  }
+}
+```
+
+Use the absolute path of `node` (`which node`): desktop and IDE hosts do not inherit your shell's
+PATH, so a bare `node` times out on startup with nvm or Homebrew installs. `SHIFT_AGENT` keeps the
+MCP tools and the hooks under the same agent name.
+
+For session context and lock enforcement, merge the output of `shiftctl hooks-config antigravity`
+into `~/.gemini/config/hooks.json` (or `.agents/hooks.json`) and check it with `/hooks` in `agy`.
+Antigravity requires a decision from every PreToolUse hook, so shift answers `allow` when a file is
+free and `deny` (or `ask`) when another agent holds it. Antigravity has no session-end event, so its
+automatic locks end through their TTL, presence expiry or a handover.
+
+### Gemini CLI (legacy)
+
+> Gemini CLI was replaced by Antigravity CLI in June 2026. Google sign-in for individuals no longer works in Gemini CLI ("This client is no longer supported
+> for Gemini Code Assist for individuals"). Use a Gemini API key, or switch to Antigravity CLI above.
 
 Add the server to `~/.gemini/settings.json` (or `.gemini/settings.json` in the project):
 
@@ -231,7 +287,9 @@ Add the server to `~/.gemini/settings.json` (or `.gemini/settings.json` in the p
 Add the protocol to `GEMINI.md`.
 
 Optional hooks: `shiftctl hooks-config gemini` prints a block for `.gemini/settings.json` with
-SessionStart, a BeforeTool hook on `write_file|replace` and SessionEnd.
+SessionStart, a BeforeTool hook on `write_file|replace` and SessionEnd. Both `hooks-config` commands
+print plain JSON on stdout (the how-to goes to stderr), so `shiftctl hooks-config codex > hooks.json`
+works as is.
 
 > Google's docs say Gemini CLI was replaced by Antigravity CLI in June 2026. The hook format above
 > follows the Gemini CLI hooks reference; check it against the version you run.
@@ -252,8 +310,11 @@ Paste the output of `shiftctl snippet` into a rule file, for example `.cursor/ru
 
 ### Any other MCP client
 
-Run `node /path/to/shift/dist/shiftctl.mjs mcp` as a stdio MCP server, started in the project
-directory. Put the protocol block (`shiftctl snippet`) wherever that agent reads its instructions.
+Run `node /path/to/shift/dist/shiftctl.mjs mcp` as a stdio MCP server. If the host starts it in the
+project directory, nothing else is needed. If it starts it somewhere else (desktop apps often use
+`/` or your home directory), shift asks the client for its workspace through MCP `roots`; set
+`SHIFT_ROOT=/path/to/project` for hosts that do not support roots. Always give the host an absolute
+path to `node`. Put the protocol block (`shiftctl snippet`) wherever that agent reads its instructions.
 
 > Tip: create an alias so you can type `shiftctl` directly:
 > `alias shiftctl="node /path/to/shift/dist/shiftctl.mjs"`. With the Claude Code plugin installed, the
@@ -294,6 +355,16 @@ can open it:
 | Claude Code | `/shift:ui` |
 | Codex, Gemini CLI, Cursor, any MCP client | ask the agent to *"open the shift dashboard"*: it calls the `shift_dashboard` tool |
 | Terminal | `shiftctl ui --open`, or `shiftctl ui --watch 5 --open` to keep it live |
+
+**There is one dashboard per project.** Claude, Codex, Gemini and every worktree all write the same
+file, so you never end up with one page per agent:
+
+- **Live.** Once the dashboard has been opened, every change any agent makes (a handover, review,
+  task, note, lock) re-renders it, and the page reloads itself every 5 seconds. Open cards, the
+  filter and the scroll position survive the reload; it never reloads while you type in the filter.
+- **One tab.** If two agents are asked to open it at the same time, only the first opens a browser
+  tab; the second answers that the same live page is already open. Pass `force: true`
+  (`shiftctl ui --open --force`) if you closed the tab.
 
 It works offline, adapts to phone width, and has a filter (press `/`) and status chips for
 handovers. Click a command card to copy it.
@@ -746,7 +817,7 @@ Use `SHIFT_AGENT` whenever you run two instances of the same AI, or if you want 
 | Tool | Arguments | Returns |
 |------|-----------|---------|
 | `shift_init` | `instruction_files[]` (default `AGENTS.md` + existing `GEMINI.md`; `[]` for none) | What was created or changed |
-| `shift_dashboard` | `open` (default true) | Path of the written `.shift/dashboard.html` |
+| `shift_dashboard` | `open` (default true), `force` | Writes the shared live `.shift/dashboard.html`; opens a tab unless one was opened in the last minute |
 | `shift_status` | none | Overview: project summary, active agents, handovers waiting for you, your disputed handovers, unread messages, your tasks, ready tasks, locks, recent decisions, recent activity |
 | `shift_handover_create` | `goal` (required), `to`, `done[] {text, evidence, cmd}`, `not_done[]`, `next_steps[]`, `risks[]`, `verification[]`, `files[]`, `tasks[]`, `keep_locks` | The new handover, rendered; your locks are released |
 | `shift_handover_list` | `scope`: `pending` (default) \| `mine` \| `all`; `status[]`; `limit` | One line per handover |
@@ -878,7 +949,7 @@ Missing keys fall back to the defaults, so an old config keeps working.
 ```
 .shift/
   config.yml
-  .gitignore              ignores locks.json, presence.json, dashboard.html, .mutex/, *.tmp
+  .gitignore              ignores locks.json, presence.json, dashboard.html, ui.json, .mutex/, *.tmp
   SUMMARY.md              rolling project summary written by compaction
   handovers/<id>.md
   reviews/<id>.md
@@ -887,7 +958,8 @@ Missing keys fall back to the defaults, so an old config keeps working.
   archive/                compacted handovers, reviews and notes (same layout)
   locks.json              active locks (ephemeral)
   presence.json           last heartbeat per agent (ephemeral)
-  dashboard.html          written by shiftctl ui (ephemeral)
+  dashboard.html          the shared live dashboard (ephemeral)
+  ui.json                 when the dashboard was last opened, to avoid duplicate tabs (ephemeral)
   log.jsonl               append-only event log
 ```
 
@@ -1047,7 +1119,7 @@ npm run build       # bundles src/cli.ts to dist/shiftctl.mjs, version injected 
 Commit `dist/` after building: the plugin runs `dist/shiftctl.mjs` directly, without `npm install`.
 
 To release, bump `version` in both `package.json` and `.claude-plugin/plugin.json` (the build fails
-if they differ), rebuild, commit, tag. Claude Code only picks up a plugin update when the version
+if they differ), rebuild (this also regenerates `antigravity/`), commit, tag. Claude Code only picks up a plugin update when the version
 changes.
 
 Source layout:
@@ -1068,6 +1140,7 @@ Source layout:
 | `src/pixel.ts` | Pixel bitmaps: wordmark, logo mark, icons |
 | `src/term.ts` | Terminal styling for `shiftctl` |
 | `scripts/assets.ts` | Generates `assets/logo.svg` and `assets/banner.svg` |
+| `scripts/antigravity-plugin.mjs` | Generates the Antigravity plugin in `antigravity/` from the Claude commands and skills |
 | `src/hooksconfig.ts` | Paste-ready hook configs for Gemini CLI and Codex |
 | `src/git.ts` | Git branch, HEAD, changed files |
 | `src/identity.ts` | Agent name resolution |

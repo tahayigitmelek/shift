@@ -6917,14 +6917,14 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs6 = this.flowScalar(this.type);
+              const fs7 = this.flowScalar(this.type);
               if (atNextItem || it.value) {
-                map2.items.push({ start, key: fs6, sep: [] });
+                map2.items.push({ start, key: fs7, sep: [] });
                 this.onKeyLine = true;
               } else if (it.sep) {
-                this.stack.push(fs6);
+                this.stack.push(fs7);
               } else {
-                Object.assign(it, { key: fs6, sep: [] });
+                Object.assign(it, { key: fs7, sep: [] });
                 this.onKeyLine = true;
               }
               return;
@@ -7052,13 +7052,13 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs6 = this.flowScalar(this.type);
+              const fs7 = this.flowScalar(this.type);
               if (!it || it.value)
-                fc.items.push({ start: [], key: fs6, sep: [] });
+                fc.items.push({ start: [], key: fs7, sep: [] });
               else if (it.sep)
-                this.stack.push(fs6);
+                this.stack.push(fs7);
               else
-                Object.assign(it, { key: fs6, sep: [] });
+                Object.assign(it, { key: fs7, sep: [] });
               return;
             }
             case "flow-map-end":
@@ -9568,8 +9568,8 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id = "", normalize) {
-      if (normalize !== false)
+    function getFullPath(resolver, id = "", normalize2) {
+      if (normalize2 !== false)
         id = normalizeId(id);
       const p = resolver.parse(id);
       return _getFullPath(resolver, p);
@@ -11198,7 +11198,7 @@ var require_fast_uri = __commonJS({
       }
       return stringScheme;
     }
-    function normalize(uri, options) {
+    function normalize2(uri, options) {
       if (typeof uri === "string") {
         uri = /** @type {T} */
         normalizeString(uri, options);
@@ -11598,7 +11598,7 @@ var require_fast_uri = __commonJS({
     }
     var fastUri = {
       SCHEMES,
-      normalize,
+      normalize: normalize2,
       resolve,
       resolveComponent,
       equal,
@@ -14575,12 +14575,12 @@ var require_dist2 = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list2, fs6, exportName) {
+    function addFormats(ajv, list2, fs7, exportName) {
       var _a3;
       var _b;
       (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 ? _a3 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list2)
-        ajv.addFormat(f, fs6[f]);
+        ajv.addFormat(f, fs7[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -14593,13 +14593,14 @@ import path9 from "node:path";
 import readline from "node:readline/promises";
 
 // src/hooks.ts
-import fs3 from "node:fs";
-import path4 from "node:path";
+import fs4 from "node:fs";
+import path5 from "node:path";
 
 // src/identity.ts
 var KNOWN = [
   [/claude/, "claude"],
   [/codex/, "codex"],
+  [/antigravity|\bagy\b/, "antigravity"],
   [/gemini/, "gemini"],
   [/cursor/, "cursor"],
   [/copilot/, "copilot"],
@@ -14622,8 +14623,8 @@ function resolveAgent(name, env = process.env) {
 
 // src/store.ts
 var import_yaml2 = __toESM(require_dist(), 1);
-import fs2 from "node:fs";
-import path3 from "node:path";
+import fs3 from "node:fs";
+import path4 from "node:path";
 
 // src/fsutil.ts
 import fs from "node:fs";
@@ -14736,28 +14737,108 @@ function gitInfo(cwd, base) {
   };
 }
 
-// src/notify.ts
+// src/dashboard.ts
 import { spawn } from "node:child_process";
-function notificationFor(ev) {
-  const who = ev.agent;
-  if (ev.type === "handover.create") return `${who} handed over ${ev.summary}`;
-  if (ev.type === "handover.review" && ev.summary.startsWith("disputed")) return `${who} disputed a handover: ${ev.summary}`;
-  if (ev.type === "task.reopen") return `Task reopened: ${ev.summary}`;
-  if (ev.type === "note.question" || ev.type === "note.warning") return `${who} (${ev.type.slice(5)}): ${ev.summary}`;
-  if (ev.type.startsWith("note.") && /^→ (human|all):/.test(ev.summary)) return `${who}: ${ev.summary}`;
-  return void 0;
+import fs2 from "node:fs";
+import path3 from "node:path";
+
+// src/pixel.ts
+function pixelSvg(bitmap, opts = {}) {
+  const w = Math.max(...bitmap.map((r) => r.length));
+  const h = bitmap.length;
+  const rects = [];
+  bitmap.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (row[x] !== "#") {
+        x++;
+        continue;
+      }
+      let end = x;
+      while (row[end] === "#") end++;
+      rects.push(`<rect x="${x}" y="${y}" width="${end - x}" height="1"/>`);
+      x = end;
+    }
+  });
+  const size = opts.size ?? 16;
+  const label = opts.title ? `role="img" aria-label="${opts.title}"` : `aria-hidden="true"`;
+  return `<svg class="px ${opts.className ?? ""}" viewBox="0 0 ${w} ${h}" width="${size * w / h}" height="${size}" shape-rendering="crispEdges" fill="currentColor" ${label}>${rects.join("")}</svg>`;
 }
-function sendNotification(cfg, message, title = "shift") {
-  const custom2 = cfg.notify_command?.length ? cfg.notify_command : void 0;
-  const [cmd, ...args] = custom2 ? [...custom2, title, message] : process.platform === "darwin" ? ["osascript", "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, message] : process.platform === "linux" ? ["notify-send", title, message] : [];
-  if (!cmd) return;
-  try {
-    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
-    child.on("error", () => {
-    });
-    child.unref();
-  } catch {
+var GLYPHS = {
+  S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+  H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+  I: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
+  F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+  T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."]
+};
+function wordmark(text2 = "SHIFT") {
+  const glyphs = [...text2].map((c2) => GLYPHS[c2] ?? GLYPHS.I);
+  return Array.from({ length: 7 }, (_, y) => glyphs.map((g) => g[y]).join("."));
+}
+var MARK = ["####....", "####....", "####....", "########", "########", "....####", "....####", "....####"];
+var ICONS = {
+  handover: ["..#.....", ".##.....", "########", ".##.....", "..#..#..", ".....##.", "########", ".....##."],
+  alert: ["...##...", "...##...", "..####..", "..#..#..", ".##..##.", ".#....#.", "##.##.##", "########"],
+  task: ["########", "#......#", "#.....##", "#....#.#", "##..#..#", "#.##...#", "#..#...#", "########"],
+  lock: ["..####..", ".#....#.", ".#....#.", "########", "#......#", "#..##..#", "#..##..#", "########"],
+  agent: ["...##...", "########", "#......#", "#.#..#.#", "#......#", "#.####.#", "#......#", "########"],
+  note: ["######..", "#....##.", "#.##..##", "#......#", "#.####.#", "#......#", "#.###..#", "########"],
+  activity: ["........", "....#...", "...#.#..", "#.#...#.", ".#.....#", "........", "........", "........"],
+  summary: ["########", "#......#", "#.####.#", "#......#", "#.####.#", "#......#", "#.##...#", "########"],
+  gear: ["...##...", ".#.##.#.", "..####..", "###..###", "###..###", "..####..", ".#.##.#.", "...##..."],
+  empty: ["##.##.##", "#......#", "........", "#......#", "#......#", "........", "#......#", "##.##.##"],
+  terminal: ["########", "#......#", "#.#....#", "#..#...#", "#.#....#", "#...##.#", "#......#", "########"],
+  search: [".####...", "#....#..", "#....#..", "#....#..", ".####...", ".....#..", "......#.", ".......#"],
+  copy: ["#####...", "#...#...", "#.######", "#.#....#", "###....#", "..#....#", "..#....#", "..######"]
+};
+var icon = (name, size = 16, title) => pixelSvg(ICONS[name], { size, title });
+
+// src/stats.ts
+function agentStats(store) {
+  const handovers = store.readAll("handovers", { archived: true });
+  const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
+  const by = /* @__PURE__ */ new Map();
+  const get = (agent) => {
+    let s = by.get(agent);
+    if (!s) {
+      s = { agent, handovers: 0, reviewed: 0, claims: 0, confirmed: 0, disputed: 0, unverified: 0, reviews_given: 0, disputes_raised: 0 };
+      by.set(agent, s);
+    }
+    return s;
+  };
+  for (const h of handovers) {
+    const s = get(h.from);
+    s.handovers++;
+    const latest = h.reviews.map((id) => reviews.get(id)).filter((r) => !!r).at(-1);
+    if (!latest) continue;
+    s.reviewed++;
+    s.claims += latest.verdicts.length;
+    for (const v of latest.verdicts) s[v.verdict]++;
   }
+  for (const r of reviews.values()) {
+    const s = get(r.reviewer);
+    s.reviews_given++;
+    s.disputes_raised += r.verdicts.filter((v) => v.verdict === "disputed").length;
+  }
+  for (const s of by.values()) {
+    const checked = s.confirmed + s.disputed;
+    if (checked) s.dispute_rate = s.disputed / checked;
+  }
+  return [...by.values()].sort((a, b) => b.handovers - a.handovers || a.agent.localeCompare(b.agent));
+}
+var pct = (x) => x === void 0 ? "\u2013" : `${Math.round(x * 100)}%`;
+function renderStats(stats) {
+  if (!stats.length) return "No handovers yet.";
+  const rows = stats.map(
+    (s) => `| ${s.agent} | ${s.handovers} | ${s.reviewed} | ${s.claims} | ${s.confirmed} | ${s.disputed} | ${s.unverified} | ${pct(s.dispute_rate)} | ${s.reviews_given} | ${s.disputes_raised} |`
+  );
+  return [
+    "| agent | handovers | reviewed | claims | confirmed | disputed | unverified | dispute rate | reviews given | disputes raised |",
+    "|---|---|---|---|---|---|---|---|---|---|",
+    ...rows,
+    "",
+    "dispute rate = disputed / (confirmed + disputed) over each handover's latest review. A high rate means that agent's claims need a closer look."
+  ].join("\n");
 }
 
 // src/render.ts
@@ -14844,6 +14925,656 @@ function noteLine(n) {
   return `${n.id} [${n.kind}] ${n.author}${n.to ? ` \u2192 ${n.to}` : ""}: ${n.text.split("\n")[0].slice(0, 160)}`;
 }
 
+// src/tasks.ts
+var OPEN = ["todo", "doing", "blocked"];
+function renderTask(t) {
+  const deps = t.depends_on.length ? `
+
+Depends on: ${t.depends_on.join(", ")}` : "";
+  const hos = t.handovers.length ? `
+
+Handovers: ${t.handovers.join(", ")}` : "";
+  const hist = t.history.map((e) => `- ${e.ts} ${e.agent}: ${e.change}`).join("\n");
+  return `# ${t.title}
+
+${t.id} \xB7 status **${t.status}**${t.owner ? ` \xB7 owner **${t.owner}**` : ""} \xB7 created by ${t.created_by}` + (t.description ? `
+
+${t.description}` : "") + deps + hos + `
+
+## History
+${hist}`;
+}
+function taskLine(t, all) {
+  const waiting = all ? unmetDeps(t, all) : [];
+  return `${t.id} [${t.status}]${t.owner ? ` @${t.owner}` : ""} ${t.title}${waiting.length ? ` (waits on ${waiting.join(", ")})` : ""}`;
+}
+function write(store, t) {
+  writeAtomic(store.p("tasks", `${t.id}.md`), toDoc(t, renderTask(t)));
+}
+function listTasks(store, filter = {}) {
+  return store.readAll("tasks").filter((t) => (!filter.status || filter.status.includes(t.status)) && (!filter.owner || t.owner === filter.owner));
+}
+function getTask(store, id) {
+  return store.readOne("tasks", id);
+}
+function unmetDeps(t, all) {
+  return t.depends_on.filter((d) => {
+    const dep = all.find((x) => x.id === d);
+    return !dep || !["done", "dropped"].includes(dep.status);
+  });
+}
+function readyTasks(store) {
+  const all = listTasks(store);
+  return all.filter((t) => t.status === "todo" && !t.owner && unmetDeps(t, all).length === 0);
+}
+function checkDeps(store, id, deps) {
+  const all = listTasks(store);
+  for (const d of deps) {
+    if (d === id) throw new Error("shift: a task cannot depend on itself");
+    if (!all.some((t) => t.id === d)) throw new Error(`shift: unknown task "${d}" in depends_on`);
+  }
+  if (!id) return;
+  const graph = new Map(all.map((t) => [t.id, t.id === id ? deps : t.depends_on]));
+  const seen = /* @__PURE__ */ new Set();
+  const stack = [...deps];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (cur === id) throw new Error("shift: depends_on would create a cycle");
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    stack.push(...graph.get(cur) ?? []);
+  }
+}
+function addTask(store, agent, input2) {
+  store.init();
+  return withMutex(store.dir, () => {
+    const deps = [...new Set(input2.depends_on ?? [])];
+    checkDeps(store, void 0, deps);
+    const now = store.now();
+    const t = {
+      id: newId("tk"),
+      title: input2.title.trim(),
+      ...input2.description ? { description: input2.description } : {},
+      status: input2.owner ? "doing" : "todo",
+      ...input2.owner ? { owner: input2.owner } : {},
+      created_by: agent,
+      created: now,
+      updated: now,
+      depends_on: deps,
+      handovers: [],
+      history: [{ ts: now, agent, change: `created${input2.owner ? `, assigned to ${input2.owner}` : ""}` }]
+    };
+    if (!t.title) throw new Error("shift: task title is empty");
+    write(store, t);
+    store.log(agent, "task.add", t.title, t.id);
+    return t;
+  });
+}
+function takeTask(store, agent, id, opts = {}) {
+  return withMutex(store.dir, () => {
+    const t = getTask(store, id);
+    if (!OPEN.includes(t.status)) throw new Error(`shift: task ${id} is ${t.status}`);
+    if (t.owner && t.owner !== agent && !opts.force) throw new Error(`shift: task ${id} is owned by ${t.owner}`);
+    const waiting = unmetDeps(t, listTasks(store));
+    if (waiting.length && !opts.force) throw new Error(`shift: task ${id} waits on ${waiting.join(", ")}`);
+    const prev = t.owner;
+    t.owner = agent;
+    t.status = "doing";
+    t.updated = store.now();
+    t.history.push({ ts: t.updated, agent, change: prev && prev !== agent ? `took over from ${prev}` : "took it" });
+    write(store, t);
+    store.log(agent, "task.take", t.title, t.id);
+    return t;
+  });
+}
+function updateTask(store, agent, id, patch) {
+  return withMutex(store.dir, () => {
+    const t = getTask(store, id);
+    const changes = [];
+    if (patch.title !== void 0 && patch.title.trim() && patch.title !== t.title) {
+      t.title = patch.title.trim();
+      changes.push("renamed");
+    }
+    if (patch.description !== void 0) {
+      t.description = patch.description;
+      changes.push("description updated");
+    }
+    if (patch.depends_on) {
+      const deps = [...new Set(patch.depends_on)];
+      checkDeps(store, id, deps);
+      t.depends_on = deps;
+      changes.push(`depends on ${deps.join(", ") || "nothing"}`);
+    }
+    if (patch.owner !== void 0 && (patch.owner ?? void 0) !== t.owner) {
+      if (patch.owner) t.owner = patch.owner;
+      else delete t.owner;
+      changes.push(patch.owner ? `assigned to ${patch.owner}` : "unassigned");
+    }
+    if (patch.status && patch.status !== t.status) {
+      changes.push(`${t.status} \u2192 ${patch.status}`);
+      t.status = patch.status;
+      if (patch.status === "todo" && !patch.owner) delete t.owner;
+    }
+    if (patch.note) changes.push(`note: ${patch.note}`);
+    if (!changes.length) return t;
+    t.updated = store.now();
+    t.history.push({ ts: t.updated, agent, change: changes.join("; ") });
+    write(store, t);
+    store.log(agent, "task.update", `${t.title}: ${changes.join("; ")}`, t.id);
+    return t;
+  });
+}
+function linkHandover(store, agent, hoId, ids) {
+  if (!ids.length) return;
+  withMutex(store.dir, () => {
+    for (const id of ids) {
+      const t = getTask(store, id);
+      if (!t.handovers.includes(hoId)) t.handovers.push(hoId);
+      t.updated = store.now();
+      t.history.push({ ts: t.updated, agent, change: `handover ${hoId}` });
+      write(store, t);
+    }
+  });
+}
+function assertTasksExist(store, ids) {
+  for (const id of ids) getTask(store, id);
+}
+function reviewAndSync(store, agent, id, input2) {
+  const review = store.reviewHandover(agent, id, input2);
+  if (review.result !== "disputed") return { review, reopened: [] };
+  const h = store.getHandover(id);
+  const reopened = withMutex(
+    store.dir,
+    () => (h.tasks ?? []).flatMap((tid) => {
+      let t;
+      try {
+        t = getTask(store, tid);
+      } catch {
+        return [];
+      }
+      if (t.status !== "done") return [];
+      t.status = "doing";
+      t.owner = t.owner ?? h.from;
+      t.updated = store.now();
+      t.history.push({ ts: t.updated, agent, change: `done \u2192 doing: handover ${id} disputed (${review.id})` });
+      write(store, t);
+      store.log(agent, "task.reopen", `${t.title}: handover ${id} disputed`, t.id);
+      return [t];
+    })
+  );
+  return { review, reopened };
+}
+
+// src/dashboard.ts
+var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var time = (iso) => iso ? `<time datetime="${esc(iso)}">${esc(iso.replace("T", " ").slice(0, 16))}</time>` : "\u2013";
+var TONE = {
+  open: "active",
+  acked: "active",
+  doing: "active",
+  question: "active",
+  verified: "done",
+  done: "done",
+  confirmed: "done",
+  decision: "done",
+  disputed: "error",
+  blocked: "error",
+  warning: "error"
+};
+var tag = (label, tone = TONE[label] ?? "idle") => `<span class="tag ${tone}">${esc(label)}</span>`;
+function emptyState(text2, hint, attrs = "") {
+  return `<div class="empty"${attrs}>${icon("empty", 24)}<p>${esc(text2)}</p>${hint ? `<p class="dim">${hint}</p>` : ""}</div>`;
+}
+function sectionHead(id, title, ico, count, extra = "") {
+  return `<div class="head"><h2 id="${id}">${icon(ico, 14)}<span>${esc(title)}</span>${count === void 0 ? "" : `<span class="count">${count}</span>`}</h2>${extra}</div>`;
+}
+function handoverCard(h, reviews) {
+  const latest = h.reviews.map((id) => reviews.get(id)).filter((r) => !!r).at(-1);
+  const claims = h.done.map((c2, i) => {
+    const v = latest?.verdicts.find((x) => x.claim === i);
+    return `<li><span class="idx">${i}</span><div>${v ? tag(v.verdict) + " " : ""}${esc(c2.text)}${c2.evidence ? `<div class="dim">evidence: ${esc(c2.evidence)}</div>` : ""}${c2.cmd ? `<div><code>$ ${esc(c2.cmd)}</code></div>` : ""}${v?.note ? `<div class="err-text">${esc(v.note)}</div>` : ""}</div></li>`;
+  }).join("");
+  const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul class="plain">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "";
+  const g = h.git;
+  const meta3 = [
+    esc(h.id),
+    g?.branch ? `branch <code>${esc(g.branch)}</code>` : "",
+    g?.head ? `<code>${esc(g.head.slice(0, 8))}</code>` : "",
+    h.acked_by ? `acked by ${esc(h.acked_by)}` : ""
+  ].filter(Boolean).join(" \xB7 ");
+  const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c2) => c2.text), ...h.tasks ?? []].join(" ").toLowerCase();
+  return `<details class="card ho" data-id="${esc(h.id)}" data-status="${esc(h.status)}" data-text="${esc(search)}">
+<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> \u2192 <b>${esc(h.to)}</b></span><span class="goal">${esc(
+    h.goal.split("\n")[0]
+  )}</span></span><span class="dim nowrap">${time(h.created)} \xB7 ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
+<div class="body">
+<p class="dim">${meta3}</p>
+${h.goal.includes("\n") ? `<p>${esc(h.goal)}</p>` : ""}
+${h.done.length ? `<h4>Claims</h4><ol class="claims">${claims}</ol>` : ""}
+${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Verification", h.verification)}${list2(
+    "Files",
+    h.files
+  )}${list2("Commits", g?.commits ?? [])}${list2("Tasks", h.tasks ?? [])}
+${latest ? `<h4>Review</h4><p>${tag(latest.result)} by ${esc(latest.reviewer)} \xB7 ${time(latest.created)}</p>${latest.summary ? `<p class="dim">${esc(latest.summary)}</p>` : ""}` : ""}
+</div>
+</details>`;
+}
+function taskColumn(status, tasks, all) {
+  const items = tasks.length ? tasks.map((t) => {
+    const waits = unmetDeps(t, all);
+    const meta3 = [t.owner ? `@${esc(t.owner)}` : "", waits.length ? `waits on ${waits.length}` : ""].filter(Boolean).join(" \xB7 ");
+    return `<li class="task ${TONE[status] ?? "idle"}"><b>${esc(t.title)}</b><span class="dim">${esc(t.id)}</span>${meta3 ? `<span class="dim">${meta3}</span>` : ""}</li>`;
+  }).join("") : `<li class="none dim">\u2014</li>`;
+  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul>${items}</ul></div>`;
+}
+var COMMANDS = [
+  ["/shift:init", "terminal", "Set up shift in a project"],
+  ["/shift:plan", "task", "Split work into tasks"],
+  ["/shift:handover", "handover", "Hand work over with claims"],
+  ["/shift:review", "alert", "Verify a pending handover"],
+  ["/shift:tasks", "summary", "Show the task board"],
+  ["/shift:status", "activity", "What is waiting for you"]
+];
+var CSS = `
+:root {
+  --bg:#111318; --surface:#20232A; --line:#34363D; --text:#F4F4F5; --dim:#9699A3; --lime:#D6FF72; --err:#FF6B6B;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --gap: 12px;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); font: 13px/1.55 var(--mono); -webkit-font-smoothing: antialiased; }
+.px { display: inline-block; vertical-align: -2px; flex: none; }
+code { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding: 0 4px; border-radius: 2px; }
+h2, h3, h4 { margin: 0; font-weight: 600; }
+h4 { margin: 14px 0 6px; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+p { margin: 6px 0; }
+.dim { color: var(--dim); }
+.nowrap { white-space: nowrap; }
+.err-text { color: var(--err); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px 48px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { color: var(--lime); }
+.project { color: var(--dim); border-left: 1px solid var(--line); padding-left: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spacer { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); }
+.status .dot { width: 8px; height: 8px; background: var(--dim); }
+.status.live { color: var(--lime); border-color: var(--lime); }
+.status.live .dot { background: var(--lime); animation: blink 1.2s steps(1) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .status.live .dot { animation: none; } * { transition: none !important; } }
+
+section { margin-top: 28px; min-width: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+h2 .px { color: var(--dim); }
+.count { color: var(--dim); font-weight: 400; margin-left: 4px; }
+.grid { display: grid; gap: var(--gap); }
+.stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 20px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tools { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+@media (max-width: 960px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .board { grid-template-columns: 1fr; } .project { display: none; }
+  .wrap, .bar { padding-left: 12px; padding-right: 12px; }
+  .card .body { padding-left: 14px; } .settings summary span { display: none; }
+  .card summary { flex-direction: column; align-items: stretch; gap: 6px; }
+  .card .row { flex-wrap: wrap; row-gap: 6px; }
+  .card .goal { flex-basis: 100%; white-space: normal; padding-left: 20px; }
+  .card summary > .dim { padding-left: 20px; white-space: normal; align-self: flex-start; text-align: left; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 10px; gap: 10px; }
+}
+
+.stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
+.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+.stat .px { color: var(--dim); }
+.stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat.active { border-color: var(--lime); }
+.stat.active .px, .stat.active .num { color: var(--lime); }
+.stat.error .px, .stat.error .num { color: var(--err); }
+.summary { padding: 12px 14px; white-space: pre-wrap; }
+
+.tag { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 2px; font-size: 11px; line-height: 18px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); white-space: nowrap; }
+.tag.active { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+.tag.error { color: var(--err); border-color: var(--err); }
+.tag.done { color: var(--text); border-color: var(--text); }
+
+.card summary, .chip, .tool, button { cursor: pointer; }
+.card, .tool { transition: transform 80ms steps(2), box-shadow 80ms steps(2); }
+.card:hover, .tool:hover { transform: translate(-2px, -2px); box-shadow: 2px 2px 0 var(--line); }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.card summary:focus-visible { outline-offset: -2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+
+.card { margin-bottom: 8px; }
+.card summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; flex-wrap: wrap; }
+.card summary::-webkit-details-marker { display: none; }
+.tog { width: 10px; flex: none; color: var(--dim); }
+.tog::before { content: "+"; }
+.card[open] .tog::before { content: "-"; color: var(--lime); }
+.card[open] { border-color: var(--dim); }
+.card .row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.card .who { white-space: nowrap; }
+.card .goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .body { padding: 4px 14px 14px 34px; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+.claims { list-style: none; padding: 0; margin: 0; }
+.claims li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.claims li:first-child { border-top: 0; }
+.idx { color: var(--dim); min-width: 18px; }
+ul.plain { margin: 0; padding-left: 18px; list-style: square; }
+ul.plain li::marker { color: var(--line); }
+
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.field { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 0 8px; color: var(--dim); }
+.field:focus-within { border-color: var(--lime); color: var(--lime); }
+.field input { background: transparent; border: 0; outline: 0; color: var(--text); font: inherit; padding: 4px 0; width: 170px; max-width: 46vw; }
+.field input::placeholder { color: var(--dim); }
+.chip { background: var(--bg); color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; }
+.chip:hover { color: var(--text); border-color: var(--dim); }
+.chip[aria-pressed="true"] { color: var(--bg); background: var(--lime); border-color: var(--lime); }
+#nomatch { display: none; }
+
+.col { padding: 10px; min-width: 0; }
+.col h3 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.col ul { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 8px 10px; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-left-width: 3px; border-radius: 2px; overflow-wrap: anywhere; }
+.task.active { border-left-color: var(--lime); }
+.task.error { border-left-color: var(--err); }
+.task.done b { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--line); }
+.none { padding: 8px 0; }
+
+.tablebox { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+tr:first-child th { border-top: 0; }
+th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.n { text-align: right; font-variant-numeric: tabular-nums; }
+.on { color: var(--lime); }
+.sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--line); }
+.sq.on { background: var(--lime); }
+
+.feed { list-style: none; margin: 0; padding: 0 12px; }
+.feed li { padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.feed li:first-child { border-top: 0; }
+
+.tool { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 12px; color: var(--text); font: inherit; }
+.tool .px { color: var(--lime); margin-top: 2px; }
+.tool b { display: block; }
+.tool .done-msg { display: none; color: var(--lime); }
+.tool.copied { border-color: var(--lime); }
+.tool.copied .done-msg { display: inline; }
+.tool.copied .hint { display: none; }
+
+.settings { position: relative; }
+.settings summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); cursor: pointer; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary:hover, .settings[open] summary { color: var(--lime); border-color: var(--lime); }
+.settings .panel { position: absolute; right: 0; top: calc(100% + 6px); width: min(340px, 90vw); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; box-shadow: 4px 4px 0 var(--bg); }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); }
+.kv:first-child { border-top: 0; }
+.kv code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 12px; text-align: center; color: var(--dim); }
+.empty p { margin: 0; }
+.empty .px { color: var(--line); margin-bottom: 6px; }
+footer { margin-top: 36px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--dim); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
+`;
+var SCRIPT = `
+(function () {
+  var q = document.getElementById("q"), list = document.getElementById("ho-list"), none = document.getElementById("nomatch");
+  var chips = document.querySelectorAll(".chip"), filter = "all";
+  function apply() {
+    if (!list) return;
+    var term = q ? q.value.trim().toLowerCase() : "", shown = 0;
+    list.querySelectorAll(".ho").forEach(function (el) {
+      var ok = (filter === "all" || el.dataset.status === filter) && (!term || el.dataset.text.indexOf(term) !== -1);
+      el.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (none) none.style.display = shown ? "none" : "flex";
+  }
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      filter = c.dataset.filter;
+      chips.forEach(function (o) { o.setAttribute("aria-pressed", String(o === c)); });
+      apply();
+    });
+  });
+  if (q) q.addEventListener("input", apply);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
+  });
+  // live mode: reload on a timer, keeping what the user had open, filtered and scrolled
+  var KEY = "shift-ui:" + location.pathname, every = Number(document.body.dataset.refresh) || 0;
+  function save() {
+    try {
+      var open = [];
+      document.querySelectorAll(".ho[open]").forEach(function (el) { open.push(el.dataset.id); });
+      sessionStorage.setItem(KEY, JSON.stringify({ open: open, filter: filter, q: q ? q.value : "", y: window.scrollY,
+        settings: !!document.querySelector(".settings[open]") }));
+    } catch (e) {}
+  }
+  try {
+    var st = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    if (st) {
+      (st.open || []).forEach(function (id) { var el = document.querySelector('.ho[data-id="' + id + '"]'); if (el) el.open = true; });
+      if (q && st.q) q.value = st.q;
+      if (st.filter) chips.forEach(function (c) { if (c.dataset.filter === st.filter) c.click(); });
+      if (st.settings) { var s = document.querySelector(".settings"); if (s) s.open = true; }
+      apply();
+      window.scrollTo(0, st.y || 0);
+    }
+  } catch (e) {}
+  window.addEventListener("beforeunload", save);
+  if (every > 0) {
+    setInterval(function () {
+      // never yank the page while someone is typing in the filter
+      if (document.activeElement === q || document.hidden) return;
+      save();
+      location.reload();
+    }, every * 1000);
+  }
+  document.querySelectorAll(".tool").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var done = function () { b.classList.add("copied"); setTimeout(function () { b.classList.remove("copied"); }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+    });
+  });
+})();
+`;
+function renderDashboard(store, opts = {}) {
+  const handovers = store.readAll("handovers").reverse();
+  const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
+  const tasks = listTasks(store);
+  const locks = store.locks();
+  const active = store.activeAgents();
+  const presence = store.presence();
+  const stats = agentStats(store);
+  const events = store.events(40).reverse();
+  const summary = store.summary();
+  const notes = store.listNotes({ limit: 20 }).reverse();
+  const cfg = store.config();
+  const project = store.root.split(/[\\/]/).pop() ?? store.root;
+  const open2 = handovers.filter((h) => h.status === "open" || h.status === "acked").length;
+  const disputed = handovers.filter((h) => h.status === "disputed").length;
+  const doing = tasks.filter((t) => t.status === "doing").length;
+  const live = !!opts.refreshSeconds;
+  const statuses = ["todo", "doing", "blocked", "done"];
+  const stat = (label, value, ico, tone) => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div></div></div>`;
+  const settings = [
+    ["lock_mode", cfg.lock_mode],
+    ["auto_claim", String(cfg.auto_claim)],
+    ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
+    ["notify", String(cfg.notify)],
+    ["remind_handover", String(cfg.remind_handover)],
+    ["worktree_dir", cfg.worktree_dir]
+  ].map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`).join("");
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
+  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${stats.map((s) => {
+    const on = active.some((a) => a.agent === s.agent);
+    const rate = s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%";
+    return `<tr><td><span class="sq ${on ? "on" : ""}"></span>${esc(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="${on ? "on" : "dim"}">${time(presence[s.agent]?.last_seen)}</td></tr>`;
+  }).join("")}</table></div>`;
+  const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
+    (l) => `<tr><td><code>${esc(l.path)}</code></td><td>${esc(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
+      l.reason
+    )}</td><td class="dim">${time(l.expires)}</td></tr>`
+  ).join("")}</table></div>`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>shift \xB7 ${esc(project)}</title>
+<style>${CSS}</style>
+</head>
+<body data-refresh="${live ? opts.refreshSeconds : 0}">
+<header>
+<div class="bar">
+  <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
+  <span class="project" title="${esc(store.root)}">${esc(project)}</span>
+  <span class="spacer"></span>
+  <span class="status ${live ? "live" : ""}" role="status"><span class="dot"></span>${live ? `live \xB7 ${opts.refreshSeconds}s` : `snapshot \xB7 ${time((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span>
+  <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
+    <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
+  </details>
+</div>
+</header>
+<main class="wrap">
+
+<div class="grid stats">
+${stat("open handovers", open2, "handover", "active")}
+${stat("disputed", disputed, "alert", "error")}
+${stat("tasks in progress", doing, "task", "active")}
+${stat("locks", locks.length, "lock", "active")}
+${stat("active agents", active.length, "agent", "active")}
+</div>
+
+${summary ? `<section>${sectionHead("summary", "Project summary", "summary")}<div class="summary">${esc(summary.text)}</div></section>` : ""}
+
+<section aria-labelledby="handovers">
+${sectionHead(
+    "handovers",
+    "Handovers",
+    "handover",
+    handovers.length,
+    handovers.length ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}</div>` : ""
+  )}
+${handovers.length ? `<div id="ho-list">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", void 0, ' id="nomatch"')}` : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")}
+</section>
+
+<section aria-labelledby="tasks">
+${sectionHead("tasks", "Tasks", "task", tasks.length)}
+${tasks.length ? `<div class="grid board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>` : emptyState("The board is empty.", "Split work into tasks with <code>/shift:plan</code>.")}
+</section>
+
+<div class="grid two">
+<section aria-labelledby="agents">
+${sectionHead("agents", "Agents", "agent", stats.length)}
+${stats.length ? agentsTable : emptyState("No agent activity yet.")}
+</section>
+
+<section aria-labelledby="locks">
+${sectionHead("locks", "Locks", "lock", locks.length)}
+${locks.length ? locksTable : emptyState("No locks.", "Files are locked automatically while an agent edits them.")}
+</section>
+
+<section aria-labelledby="notes">
+${sectionHead("notes", "Notes", "note", notes.length)}
+${notes.length ? `<ul class="feed">${notes.map(
+    (n) => `<li>${tag(n.kind)} <b>${esc(n.author)}</b>${n.to ? ` \u2192 ${esc(n.to)}` : ""}: ${esc(n.text.split("\n")[0])} <span class="dim">${time(n.created)}</span></li>`
+  ).join("")}</ul>` : emptyState("No notes yet.")}
+</section>
+
+<section aria-labelledby="activity">
+${sectionHead("activity", "Activity", "activity", events.length)}
+${events.length ? `<ul class="feed">${events.map((e) => `<li><span class="dim">${time(e.ts)}</span> <b>${esc(e.agent)}</b> <span class="dim">${esc(e.type)}</span> ${esc(e.summary)}</li>`).join("")}</ul>` : emptyState("Nothing happened yet.")}
+</section>
+</div>
+
+<section aria-labelledby="commands">
+${sectionHead("commands", "Commands", "terminal")}
+<div class="grid tools">${COMMANDS.map(
+    ([cmd, ico, desc]) => `<button type="button" class="tool" data-copy="${esc(cmd)}">${icon(ico, 16)}<span><b>${esc(cmd)}</b><span class="dim hint">${esc(
+      desc
+    )}</span><span class="done-msg">copied to clipboard</span></span></button>`
+  ).join("")}</div>
+</section>
+
+<footer><span>${pixelSvg(MARK, { size: 10 })} shift</span><span>${esc(store.root)}</span></footer>
+</main>
+<script>${SCRIPT}</script>
+</body>
+</html>
+`;
+}
+var LIVE_REFRESH_SECONDS = 5;
+var dashboardPath = (store) => path3.join(store.dir, "dashboard.html");
+function writeDashboard(store, opts = {}) {
+  const out = path3.resolve(opts.out ?? dashboardPath(store));
+  writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds ?? LIVE_REFRESH_SECONDS }));
+  return out;
+}
+function refreshDashboardIfOpen(store) {
+  try {
+    if (fs2.existsSync(dashboardPath(store))) writeDashboard(store);
+  } catch {
+  }
+}
+var OPEN_DEDUPE_MS = 6e4;
+function openDashboardOnce(store, file2, force = false, opener = openFile) {
+  const stamp = path3.join(store.dir, "ui.json");
+  try {
+    const last = JSON.parse(fs2.readFileSync(stamp, "utf8")).opened_at;
+    if (!force && Date.now() - Date.parse(last) < OPEN_DEDUPE_MS) return false;
+  } catch {
+  }
+  writeAtomic(stamp, JSON.stringify({ opened_at: (/* @__PURE__ */ new Date()).toISOString() }));
+  opener(file2);
+  return true;
+}
+function openFile(file2) {
+  const [cmd, args] = process.platform === "darwin" ? ["open", [file2]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", file2]] : ["xdg-open", [file2]];
+  try {
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+    child.on("error", () => {
+    });
+    child.unref();
+  } catch {
+  }
+}
+
+// src/notify.ts
+import { spawn as spawn2 } from "node:child_process";
+function notificationFor(ev) {
+  const who = ev.agent;
+  if (ev.type === "handover.create") return `${who} handed over ${ev.summary}`;
+  if (ev.type === "handover.review" && ev.summary.startsWith("disputed")) return `${who} disputed a handover: ${ev.summary}`;
+  if (ev.type === "task.reopen") return `Task reopened: ${ev.summary}`;
+  if (ev.type === "note.question" || ev.type === "note.warning") return `${who} (${ev.type.slice(5)}): ${ev.summary}`;
+  if (ev.type.startsWith("note.") && /^→ (human|all):/.test(ev.summary)) return `${who}: ${ev.summary}`;
+  return void 0;
+}
+function sendNotification(cfg, message, title = "shift") {
+  const custom2 = cfg.notify_command?.length ? cfg.notify_command : void 0;
+  const [cmd, ...args] = custom2 ? [...custom2, title, message] : process.platform === "darwin" ? ["osascript", "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, message] : process.platform === "linux" ? ["notify-send", title, message] : [];
+  if (!cmd) return;
+  try {
+    const child = spawn2(cmd, args, { detached: true, stdio: "ignore" });
+    child.on("error", () => {
+    });
+    child.unref();
+  } catch {
+  }
+}
+
 // src/store.ts
 var DEFAULT_CONFIG = {
   lock_mode: "deny",
@@ -14872,15 +15603,15 @@ var CONFIG_HEADER = `# lock_mode: deny | ask | off      how the edit hook treats
 # notify_command: [ntfy, publish, my-topic]   custom notifier; title and message are appended as arguments
 `;
 function findRoot(cwd = process.cwd(), env = process.env) {
-  if (env.SHIFT_ROOT) return path3.resolve(env.SHIFT_ROOT);
-  let dir = path3.resolve(cwd);
+  if (env.SHIFT_ROOT) return path4.resolve(env.SHIFT_ROOT);
+  let dir = path4.resolve(cwd);
   for (; ; ) {
-    if (fs2.existsSync(path3.join(dir, ".shift"))) return dir;
-    const parent = path3.dirname(dir);
+    if (fs3.existsSync(path4.join(dir, ".shift"))) return dir;
+    const parent = path4.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  return gitMainWorktree(cwd) ?? gitToplevel(cwd) ?? path3.resolve(cwd);
+  return gitMainWorktree(cwd) ?? gitToplevel(cwd) ?? path4.resolve(cwd);
 }
 function openStore(cwd = process.cwd(), env = process.env) {
   const root = findRoot(cwd, env);
@@ -14890,7 +15621,7 @@ var Store = class _Store {
   constructor(root, clock = () => /* @__PURE__ */ new Date(), work) {
     this.clock = clock;
     this.root = root;
-    this.dir = path3.join(root, ".shift");
+    this.dir = path4.join(root, ".shift");
     this.work = work ?? root;
   }
   root;
@@ -14900,20 +15631,20 @@ var Store = class _Store {
   /** Test seam: replaces the desktop notifier. */
   notifier;
   get initialized() {
-    return fs2.existsSync(this.dir);
+    return fs3.existsSync(this.dir);
   }
   /** @internal helpers below are shared with the feature modules (tasks, presence, stats). */
   now() {
     return this.clock().toISOString();
   }
   p(...parts) {
-    return path3.join(this.dir, ...parts);
+    return path4.join(this.dir, ...parts);
   }
   init() {
-    for (const d of ["handovers", "reviews", "notes", "tasks"]) fs2.mkdirSync(this.p(d), { recursive: true });
-    if (!fs2.existsSync(this.p("config.yml"))) writeAtomic(this.p("config.yml"), CONFIG_HEADER + import_yaml2.default.stringify(DEFAULT_CONFIG));
+    for (const d of ["handovers", "reviews", "notes", "tasks"]) fs3.mkdirSync(this.p(d), { recursive: true });
+    if (!fs3.existsSync(this.p("config.yml"))) writeAtomic(this.p("config.yml"), CONFIG_HEADER + import_yaml2.default.stringify(DEFAULT_CONFIG));
     const ignore = readIfExists(this.p(".gitignore")) ?? "";
-    const missing = ["locks.json", "presence.json", "dashboard.html", ".mutex/", "*.tmp"].filter((l) => !ignore.split("\n").includes(l));
+    const missing = ["locks.json", "presence.json", "dashboard.html", "ui.json", ".mutex/", "*.tmp"].filter((l) => !ignore.split("\n").includes(l));
     if (missing.length) writeAtomic(this.p(".gitignore"), ignore + (ignore && !ignore.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
   }
   config() {
@@ -14923,7 +15654,8 @@ var Store = class _Store {
   // ---------- events ----------
   log(agent, type, summary, ref) {
     const ev = { ts: this.now(), agent, type, ref, summary };
-    fs2.appendFileSync(this.p("log.jsonl"), JSON.stringify(ev) + "\n");
+    fs3.appendFileSync(this.p("log.jsonl"), JSON.stringify(ev) + "\n");
+    refreshDashboardIfOpen(this);
     const cfg = this.config();
     if (cfg.notify) {
       const msg = notificationFor(ev);
@@ -14937,7 +15669,7 @@ var Store = class _Store {
   // ---------- generic doc io ----------
   readAll(sub, opts = {}) {
     const dirs = [this.p(sub), ...opts.archived ? [this.p("archive", sub)] : []];
-    return dirs.filter((d) => fs2.existsSync(d)).flatMap((d) => fs2.readdirSync(d).filter((f) => f.endsWith(".md")).map((f) => path3.join(d, f))).sort((a, b) => path3.basename(a).localeCompare(path3.basename(b))).map((f) => fromDoc(fs2.readFileSync(f, "utf8")));
+    return dirs.filter((d) => fs3.existsSync(d)).flatMap((d) => fs3.readdirSync(d).filter((f) => f.endsWith(".md")).map((f) => path4.join(d, f))).sort((a, b) => path4.basename(a).localeCompare(path4.basename(b))).map((f) => fromDoc(fs3.readFileSync(f, "utf8")));
   }
   readOne(sub, id) {
     if (!/^[a-z]+-[0-9a-f-]+$/i.test(id)) throw new Error(`shift: invalid id "${id}"`);
@@ -15129,9 +15861,9 @@ var Store = class _Store {
       writeAtomic(this.p("SUMMARY.md"), toDoc({ updated: this.now(), by: agent, previous_update: prev?.updated ?? null }, summaryText));
       for (const [sub, id] of moves) {
         const from = this.p(sub, `${id}.md`);
-        if (!fs2.existsSync(from)) continue;
-        fs2.mkdirSync(this.p("archive", sub), { recursive: true });
-        fs2.renameSync(from, this.p("archive", sub, `${id}.md`));
+        if (!fs3.existsSync(from)) continue;
+        fs3.mkdirSync(this.p("archive", sub), { recursive: true });
+        fs3.renameSync(from, this.p("archive", sub, `${id}.md`));
       }
       this.log(agent, "compact", `archived ${ids.length} item(s), summary updated`);
       return moves.map(([, id]) => id);
@@ -15168,8 +15900,8 @@ var Store = class _Store {
   }
   // ---------- locks ----------
   normPath(p) {
-    const abs = path3.resolve(this.work, p);
-    const rel = path3.relative(this.work, abs).split(path3.sep).join("/");
+    const abs = path4.resolve(this.work, p);
+    const rel = path4.relative(this.work, abs).split(path4.sep).join("/");
     if (rel.startsWith("..")) throw new Error(`shift: path "${p}" is outside the project`);
     return rel.replace(/\/+$/, "") || ".";
   }
@@ -15243,186 +15975,6 @@ var Store = class _Store {
   }
 };
 
-// src/tasks.ts
-var OPEN = ["todo", "doing", "blocked"];
-function renderTask(t) {
-  const deps = t.depends_on.length ? `
-
-Depends on: ${t.depends_on.join(", ")}` : "";
-  const hos = t.handovers.length ? `
-
-Handovers: ${t.handovers.join(", ")}` : "";
-  const hist = t.history.map((e) => `- ${e.ts} ${e.agent}: ${e.change}`).join("\n");
-  return `# ${t.title}
-
-${t.id} \xB7 status **${t.status}**${t.owner ? ` \xB7 owner **${t.owner}**` : ""} \xB7 created by ${t.created_by}` + (t.description ? `
-
-${t.description}` : "") + deps + hos + `
-
-## History
-${hist}`;
-}
-function taskLine(t, all) {
-  const waiting = all ? unmetDeps(t, all) : [];
-  return `${t.id} [${t.status}]${t.owner ? ` @${t.owner}` : ""} ${t.title}${waiting.length ? ` (waits on ${waiting.join(", ")})` : ""}`;
-}
-function write(store, t) {
-  writeAtomic(store.p("tasks", `${t.id}.md`), toDoc(t, renderTask(t)));
-}
-function listTasks(store, filter = {}) {
-  return store.readAll("tasks").filter((t) => (!filter.status || filter.status.includes(t.status)) && (!filter.owner || t.owner === filter.owner));
-}
-function getTask(store, id) {
-  return store.readOne("tasks", id);
-}
-function unmetDeps(t, all) {
-  return t.depends_on.filter((d) => {
-    const dep = all.find((x) => x.id === d);
-    return !dep || !["done", "dropped"].includes(dep.status);
-  });
-}
-function readyTasks(store) {
-  const all = listTasks(store);
-  return all.filter((t) => t.status === "todo" && !t.owner && unmetDeps(t, all).length === 0);
-}
-function checkDeps(store, id, deps) {
-  const all = listTasks(store);
-  for (const d of deps) {
-    if (d === id) throw new Error("shift: a task cannot depend on itself");
-    if (!all.some((t) => t.id === d)) throw new Error(`shift: unknown task "${d}" in depends_on`);
-  }
-  if (!id) return;
-  const graph = new Map(all.map((t) => [t.id, t.id === id ? deps : t.depends_on]));
-  const seen = /* @__PURE__ */ new Set();
-  const stack = [...deps];
-  while (stack.length) {
-    const cur = stack.pop();
-    if (cur === id) throw new Error("shift: depends_on would create a cycle");
-    if (seen.has(cur)) continue;
-    seen.add(cur);
-    stack.push(...graph.get(cur) ?? []);
-  }
-}
-function addTask(store, agent, input2) {
-  store.init();
-  return withMutex(store.dir, () => {
-    const deps = [...new Set(input2.depends_on ?? [])];
-    checkDeps(store, void 0, deps);
-    const now = store.now();
-    const t = {
-      id: newId("tk"),
-      title: input2.title.trim(),
-      ...input2.description ? { description: input2.description } : {},
-      status: input2.owner ? "doing" : "todo",
-      ...input2.owner ? { owner: input2.owner } : {},
-      created_by: agent,
-      created: now,
-      updated: now,
-      depends_on: deps,
-      handovers: [],
-      history: [{ ts: now, agent, change: `created${input2.owner ? `, assigned to ${input2.owner}` : ""}` }]
-    };
-    if (!t.title) throw new Error("shift: task title is empty");
-    write(store, t);
-    store.log(agent, "task.add", t.title, t.id);
-    return t;
-  });
-}
-function takeTask(store, agent, id, opts = {}) {
-  return withMutex(store.dir, () => {
-    const t = getTask(store, id);
-    if (!OPEN.includes(t.status)) throw new Error(`shift: task ${id} is ${t.status}`);
-    if (t.owner && t.owner !== agent && !opts.force) throw new Error(`shift: task ${id} is owned by ${t.owner}`);
-    const waiting = unmetDeps(t, listTasks(store));
-    if (waiting.length && !opts.force) throw new Error(`shift: task ${id} waits on ${waiting.join(", ")}`);
-    const prev = t.owner;
-    t.owner = agent;
-    t.status = "doing";
-    t.updated = store.now();
-    t.history.push({ ts: t.updated, agent, change: prev && prev !== agent ? `took over from ${prev}` : "took it" });
-    write(store, t);
-    store.log(agent, "task.take", t.title, t.id);
-    return t;
-  });
-}
-function updateTask(store, agent, id, patch) {
-  return withMutex(store.dir, () => {
-    const t = getTask(store, id);
-    const changes = [];
-    if (patch.title !== void 0 && patch.title.trim() && patch.title !== t.title) {
-      t.title = patch.title.trim();
-      changes.push("renamed");
-    }
-    if (patch.description !== void 0) {
-      t.description = patch.description;
-      changes.push("description updated");
-    }
-    if (patch.depends_on) {
-      const deps = [...new Set(patch.depends_on)];
-      checkDeps(store, id, deps);
-      t.depends_on = deps;
-      changes.push(`depends on ${deps.join(", ") || "nothing"}`);
-    }
-    if (patch.owner !== void 0 && (patch.owner ?? void 0) !== t.owner) {
-      if (patch.owner) t.owner = patch.owner;
-      else delete t.owner;
-      changes.push(patch.owner ? `assigned to ${patch.owner}` : "unassigned");
-    }
-    if (patch.status && patch.status !== t.status) {
-      changes.push(`${t.status} \u2192 ${patch.status}`);
-      t.status = patch.status;
-      if (patch.status === "todo" && !patch.owner) delete t.owner;
-    }
-    if (patch.note) changes.push(`note: ${patch.note}`);
-    if (!changes.length) return t;
-    t.updated = store.now();
-    t.history.push({ ts: t.updated, agent, change: changes.join("; ") });
-    write(store, t);
-    store.log(agent, "task.update", `${t.title}: ${changes.join("; ")}`, t.id);
-    return t;
-  });
-}
-function linkHandover(store, agent, hoId, ids) {
-  if (!ids.length) return;
-  withMutex(store.dir, () => {
-    for (const id of ids) {
-      const t = getTask(store, id);
-      if (!t.handovers.includes(hoId)) t.handovers.push(hoId);
-      t.updated = store.now();
-      t.history.push({ ts: t.updated, agent, change: `handover ${hoId}` });
-      write(store, t);
-    }
-  });
-}
-function assertTasksExist(store, ids) {
-  for (const id of ids) getTask(store, id);
-}
-function reviewAndSync(store, agent, id, input2) {
-  const review = store.reviewHandover(agent, id, input2);
-  if (review.result !== "disputed") return { review, reopened: [] };
-  const h = store.getHandover(id);
-  const reopened = withMutex(
-    store.dir,
-    () => (h.tasks ?? []).flatMap((tid) => {
-      let t;
-      try {
-        t = getTask(store, tid);
-      } catch {
-        return [];
-      }
-      if (t.status !== "done") return [];
-      t.status = "doing";
-      t.owner = t.owner ?? h.from;
-      t.updated = store.now();
-      t.history.push({ ts: t.updated, agent, change: `done \u2192 doing: handover ${id} disputed (${review.id})` });
-      write(store, t);
-      store.log(agent, "task.reopen", `${t.title}: handover ${id} disputed`, t.id);
-      return [t];
-    })
-  );
-  return { review, reopened };
-}
-
 // src/summary.ts
 function statusText(store, agent) {
   if (!store.initialized) return `shift: not set up in ${store.root} yet. Run /shift:init (or the shift_init tool) to set it up; any first write also creates .shift/.`;
@@ -15480,43 +16032,66 @@ function patchPaths(patch) {
 }
 function targetsOf(input2) {
   const ti = input2.tool_input ?? {};
-  const direct = [ti.file_path, ti.notebook_path, ti.path].filter((v) => typeof v === "string" && v.length > 0);
+  const direct = [ti.file_path, ti.notebook_path, ti.path, ti.TargetFile].filter((v) => typeof v === "string" && v.length > 0);
   if (direct.length) return direct;
   if (typeof ti.command === "string" && (input2.tool_name === "apply_patch" || ti.command.includes("*** Begin Patch")))
     return patchPaths(ti.command);
   return [];
 }
-function readStdin() {
-  try {
-    const raw = fs3.readFileSync(0, "utf8");
-    return raw.trim() ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+function normalize(input2) {
+  if (!input2.toolCall && !input2.workspacePaths) return input2;
+  return {
+    ...input2,
+    cwd: input2.cwd ?? input2.workspacePaths?.[0],
+    tool_name: input2.tool_name ?? input2.toolCall?.name,
+    tool_input: input2.tool_input ?? input2.toolCall?.args
+  };
 }
-var PROTOCOL_HINT = "This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you edit are locked for you automatically while you work; to reserve a whole area up front, shift_claim it. Before you stop: shift_handover_create with checkable claims and evidence. Record decisions with shift_note kind=decision.";
-function sessionStart(agentName, input2 = readStdin(), format = "claude") {
+function readStdin() {
+  const raw = fs4.readFileSync(0, "utf8");
+  return raw.trim() ? JSON.parse(raw) : {};
+}
+var HOOKED_EDIT_TOOLS = {
+  claude: "Edit, Write, MultiEdit and NotebookEdit",
+  antigravity: "write_to_file, replace_file_content and multi_replace_file_content",
+  gemini: "write_file and replace",
+  codex: "apply_patch"
+};
+function protocolHint(format) {
+  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). Before you stop: shift_handover_create with checkable claims and evidence. Record decisions with shift_note kind=decision.`;
+}
+function sessionStart(agentName, rawInput = readStdin(), format = "claude") {
+  const input2 = normalize(rawInput);
   const store = openStore(input2.cwd ?? process.cwd());
-  if (!store.initialized) return void 0;
+  if (!store.initialized) return format === "antigravity" ? JSON.stringify({ injectSteps: [] }) : void 0;
   const agent = resolveAgent(agentName);
   store.touch(agent, 0);
-  const context = `${PROTOCOL_HINT}
+  const context = `${protocolHint(format)}
 
 ${statusText(store, agent)}`;
+  if (format === "antigravity") return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: context } }] });
   return JSON.stringify(
     format === "gemini" ? { hookSpecificOutput: { additionalContext: context } } : { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context } }
   );
 }
-function preToolUse(agentName, input2 = readStdin(), format = "claude") {
+function preToolUse(agentName, rawInput = readStdin(), format = "claude") {
+  const out = preToolUseDecision(agentName, normalize(rawInput), format);
+  return out ?? (format === "antigravity" ? ANTIGRAVITY_ALLOW : void 0);
+}
+var ANTIGRAVITY_ALLOW = JSON.stringify({ decision: "allow" });
+function preToolUseDecision(agentName, input2, format) {
   const raw = targetsOf(input2);
-  if (!raw.length) return void 0;
+  const command = input2.tool_input?.command;
+  const unreadablePatch = !raw.length && format === "codex" && input2.tool_name === "apply_patch" && typeof command === "string" && command.trim() !== "";
+  if (!raw.length && !unreadablePatch) return void 0;
   const cwd = input2.cwd ?? process.cwd();
   const store = openStore(cwd);
   if (!store.initialized) return void 0;
   const cfg = store.config();
   const mode = cfg.lock_mode;
   if (mode === "off") return void 0;
-  const targets = raw.map((t) => path4.resolve(cwd, t)).filter((abs) => !path4.relative(store.work, abs).startsWith("..") && path4.relative(store.dir, abs).split(path4.sep)[0] === "..");
+  if (unreadablePatch) return codexPreToolDeny("shift: could not identify the files in this patch; refusing to apply it without a lock check.");
+  const targets = raw.map((t) => path5.resolve(cwd, t)).filter((abs) => !path5.relative(store.work, abs).startsWith("..") && path5.relative(store.dir, abs).split(path5.sep)[0] === "..");
   if (!targets.length) return void 0;
   const agent = resolveAgent(agentName);
   store.touch(agent);
@@ -15525,12 +16100,32 @@ function preToolUse(agentName, input2 = readStdin(), format = "claude") {
     if (cfg.auto_claim) store.claim(agent, targets, "editing (auto)", cfg.auto_claim_ttl_minutes, { auto: true });
     return void 0;
   }
-  const rels = targets.map((t) => path4.relative(store.work, t)).join(", ");
+  const rels = targets.map((t) => path5.relative(store.work, t)).join(", ");
   const reason = `shift: ${rels} ${targets.length > 1 ? "overlap paths" : "is"} locked by ` + conflicts.map((l) => `${l.agent} (${l.path}: ${l.reason}, until ${l.expires})`).join("; ") + `. Coordinate with shift_note to=${conflicts[0].agent}, or wait for shift_release.`;
   if (format === "gemini") return JSON.stringify({ decision: "deny", reason });
-  const decision = format === "codex" ? "deny" : mode;
+  if (format === "antigravity") return JSON.stringify({ decision: mode === "ask" ? "ask" : "deny", reason });
+  if (format === "codex") return codexPreToolDeny(reason);
+  const decision = mode;
   return JSON.stringify({
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason }
+  });
+}
+function codexFailsClosed(cwd) {
+  try {
+    const store = openStore(cwd);
+    if (!store.initialized) return false;
+    try {
+      return store.config().lock_mode !== "off";
+    } catch {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+}
+function codexPreToolDeny(reason) {
+  return JSON.stringify({
+    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason }
   });
 }
 function sessionEnd(agentName, input2 = readStdin()) {
@@ -15556,10 +16151,24 @@ function stop(agentName, input2 = readStdin()) {
 }
 
 // src/hooksconfig.ts
-import path5 from "node:path";
+import path6 from "node:path";
 function hooksConfig(host, bin) {
-  const exe = path5.resolve(bin);
-  const cmd = (hook) => `node "${exe}" hook ${hook} --agent ${host} --format ${host}`;
+  const exe = path6.resolve(bin);
+  const cmd = (hook) => `"${process.execPath}" "${exe}" hook ${hook} --agent ${host} --format ${host}`;
+  if (host === "antigravity") {
+    const block2 = {
+      shift: {
+        SessionStart: [{ type: "command", command: cmd("session-start"), timeout: 10 }],
+        PreToolUse: [
+          {
+            matcher: "write_to_file|replace_file_content|multi_replace_file_content",
+            hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10 }]
+          }
+        ]
+      }
+    };
+    return JSON.stringify(block2, null, 2);
+  }
   if (host === "gemini") {
     const block2 = {
       hooks: {
@@ -15570,67 +16179,21 @@ function hooksConfig(host, bin) {
         SessionEnd: [{ hooks: [{ type: "command", name: "shift-session-end", command: cmd("session-end"), timeout: 1e4 }] }]
       }
     };
-    return `// Merge into .gemini/settings.json (project) or ~/.gemini/settings.json (user):
-${JSON.stringify(block2, null, 2)}`;
+    return JSON.stringify(block2, null, 2);
   }
   const block = {
     hooks: {
-      SessionStart: [{ matcher: "startup|resume|clear|compact", hooks: [{ type: "command", command: cmd("session-start"), statusMessage: "shift: loading handovers" }] }],
+      SessionStart: [{ matcher: "startup|resume|clear|compact|fork", hooks: [{ type: "command", command: cmd("session-start"), statusMessage: "shift: loading handovers" }] }],
       PreToolUse: [{ matcher: "^apply_patch$", hooks: [{ type: "command", command: cmd("pre-tool-use"), timeout: 10 }] }],
       SessionEnd: [{ hooks: [{ type: "command", command: cmd("session-end"), timeout: 3 }] }]
     }
   };
-  return `// Save as .codex/hooks.json (project) or ~/.codex/hooks.json (user), merging with existing hooks.
-// Codex runs new hooks only after you review and trust them with /hooks.
-${JSON.stringify(block, null, 2)}`;
+  return JSON.stringify(block, null, 2);
 }
-
-// src/stats.ts
-function agentStats(store) {
-  const handovers = store.readAll("handovers", { archived: true });
-  const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
-  const by = /* @__PURE__ */ new Map();
-  const get = (agent) => {
-    let s = by.get(agent);
-    if (!s) {
-      s = { agent, handovers: 0, reviewed: 0, claims: 0, confirmed: 0, disputed: 0, unverified: 0, reviews_given: 0, disputes_raised: 0 };
-      by.set(agent, s);
-    }
-    return s;
-  };
-  for (const h of handovers) {
-    const s = get(h.from);
-    s.handovers++;
-    const latest = h.reviews.map((id) => reviews.get(id)).filter((r) => !!r).at(-1);
-    if (!latest) continue;
-    s.reviewed++;
-    s.claims += latest.verdicts.length;
-    for (const v of latest.verdicts) s[v.verdict]++;
-  }
-  for (const r of reviews.values()) {
-    const s = get(r.reviewer);
-    s.reviews_given++;
-    s.disputes_raised += r.verdicts.filter((v) => v.verdict === "disputed").length;
-  }
-  for (const s of by.values()) {
-    const checked = s.confirmed + s.disputed;
-    if (checked) s.dispute_rate = s.disputed / checked;
-  }
-  return [...by.values()].sort((a, b) => b.handovers - a.handovers || a.agent.localeCompare(b.agent));
-}
-var pct = (x) => x === void 0 ? "\u2013" : `${Math.round(x * 100)}%`;
-function renderStats(stats) {
-  if (!stats.length) return "No handovers yet.";
-  const rows = stats.map(
-    (s) => `| ${s.agent} | ${s.handovers} | ${s.reviewed} | ${s.claims} | ${s.confirmed} | ${s.disputed} | ${s.unverified} | ${pct(s.dispute_rate)} | ${s.reviews_given} | ${s.disputes_raised} |`
-  );
-  return [
-    "| agent | handovers | reviewed | claims | confirmed | disputed | unverified | dispute rate | reviews given | disputes raised |",
-    "|---|---|---|---|---|---|---|---|---|---|",
-    ...rows,
-    "",
-    "dispute rate = disputed / (confirmed + disputed) over each handover's latest review. A high rate means that agent's claims need a closer look."
-  ].join("\n");
+function hooksConfigHint(host) {
+  if (host === "antigravity")
+    return "merge the object below into ~/.gemini/config/hooks.json (or .agents/hooks.json in the project); check with /hooks in agy";
+  return host === "gemini" ? "merge the hooks object below into .gemini/settings.json (project) or ~/.gemini/settings.json (user)" : "merge the hooks object below into .codex/hooks.json (trusted project) or ~/.codex/hooks.json, then trust it with /hooks";
 }
 
 // node_modules/zod/v3/helpers/util.js
@@ -19876,7 +20439,7 @@ __export(util_exports, {
   defineLazy: () => defineLazy,
   defineLazyInternal: () => defineLazyInternal,
   derived: () => derived,
-  esc: () => esc,
+  esc: () => esc2,
   escapeRegex: () => escapeRegex,
   explicitlyAborted: () => explicitlyAborted,
   extend: () => extend,
@@ -20107,7 +20670,7 @@ function randomString(length = 10) {
   }
   return str;
 }
-function esc(str) {
+function esc2(str) {
   return JSON.stringify(str);
 }
 function slugify(input2) {
@@ -21233,7 +21796,7 @@ __export(regexes_exports, {
   sha512_base64url: () => sha512_base64url,
   sha512_hex: () => sha512_hex,
   string: () => string,
-  time: () => time,
+  time: () => time2,
   ulid: () => ulid,
   undefined: () => _undefined,
   unicodeEmail: () => unicodeEmail,
@@ -21301,7 +21864,7 @@ function timeSource(args) {
   const regex = typeof args.precision === "number" ? args.precision === -1 ? `${hhmm}` : args.precision === 0 ? `${hhmm}:[0-5]\\d` : `${hhmm}:[0-5]\\d\\.\\d{${args.precision}}` : args.seconds ? `${hhmm}:[0-5]\\d(?:\\.\\d+)?` : `${hhmm}(?::[0-5]\\d(?:\\.\\d+)?)?`;
   return regex;
 }
-function time(args) {
+function time2(args) {
   return new RegExp(`^${timeSource(args)}$`);
 }
 function datetime(args) {
@@ -22205,7 +22768,7 @@ var $ZodISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def) => {
   $ZodStringFormat.init(inst, def);
 });
 var $ZodISOTime = /* @__PURE__ */ $constructor("$ZodISOTime", (inst, def) => {
-  def.pattern ?? (def.pattern = time(def));
+  def.pattern ?? (def.pattern = time2(def));
   $ZodStringFormat.init(inst, def);
 });
 var $ZodISODuration = /* @__PURE__ */ $constructor("$ZodISODuration", (inst, def) => {
@@ -22907,7 +23470,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
       if (key === "__proto__")
         continue;
       const id = ids[key];
-      const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
+      const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc2(key);
       const isPresent = `${k} in input`;
       const schema = shape[key];
       const optin = schema?._zod?.optin;
@@ -32582,7 +33145,7 @@ function generatePropertiesChecks(doc, ctx, def, accessor) {
   doc.write(`if (${accessor} == null) return INVALID;`);
   const shape = def.shape;
   for (const key of Reflect.ownKeys(shape)) {
-    const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
+    const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc2(key);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
     compileChild(doc, ctx, shape[key], inputVar, false);
@@ -32756,16 +33319,16 @@ function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
       doc.write(`if (${accessor} !== ${accessor}.toUpperCase()) return INVALID;`);
       break;
     case "includes":
-      doc.write(`if (!${accessor}.includes(${esc(def.includes)})) return INVALID;`);
+      doc.write(`if (!${accessor}.includes(${esc2(def.includes)})) return INVALID;`);
       break;
     case "starts_with": {
       const prefix = def.prefix;
-      doc.write(`if (${accessor}.slice(0, ${prefix.length}) !== ${esc(prefix)}) return INVALID;`);
+      doc.write(`if (${accessor}.slice(0, ${prefix.length}) !== ${esc2(prefix)}) return INVALID;`);
       break;
     }
     case "ends_with": {
       const suffix = def.suffix;
-      doc.write(`if (${accessor}.slice(-${suffix.length}) !== ${esc(suffix)}) return INVALID;`);
+      doc.write(`if (${accessor}.slice(-${suffix.length}) !== ${esc2(suffix)}) return INVALID;`);
       break;
     }
     default: {
@@ -32971,8 +33534,8 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   const keys = Object.keys(shape);
   const symbolKeys = Object.getOwnPropertySymbols(shape);
   const allKeys = symbolKeys.length ? [...keys, ...symbolKeys] : keys;
-  const keyExpr = (k) => typeof k === "symbol" ? addConstant(ctx, k) : esc(k);
-  const propKey = (k) => typeof k === "symbol" ? `[${keyExpr(k)}]` : esc(k);
+  const keyExpr = (k) => typeof k === "symbol" ? addConstant(ctx, k) : esc2(k);
+  const propKey = (k) => typeof k === "symbol" ? `[${keyExpr(k)}]` : esc2(k);
   const propShape = shape;
   if (keys.includes("__proto__")) {
     throw new ZodCompileUnsupportedError('object shape key "__proto__"');
@@ -33016,7 +33579,7 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   if (catchall) {
     const catchallType = catchall._zod.def.type;
     if (catchallType === "never") {
-      const condition = keys.map((k) => `k !== ${esc(k)}`).join(" && ") || "true";
+      const condition = keys.map((k) => `k !== ${esc2(k)}`).join(" && ") || "true";
       doc.write(`for (const k in ${accessor}) {`);
       doc.indented((d) => {
         d.write(`if (${condition}) return INVALID;`);
@@ -33287,7 +33850,7 @@ function generateLiteralCheck(doc, ctx, schema, accessor) {
     return accessor;
   }
   if (typeof value === "string") {
-    doc.write(`if (${accessor} !== ${esc(value)}) return INVALID;`);
+    doc.write(`if (${accessor} !== ${esc2(value)}) return INVALID;`);
   } else if (typeof value === "number" || typeof value === "boolean") {
     doc.write(`if (${accessor} !== ${value}) return INVALID;`);
   } else if (value === null) {
@@ -33488,7 +34051,7 @@ function generateDiscriminatedUnionCheck(doc, ctx, def, accessor) {
   }
   const discVar = newVar(ctx);
   const outputVar = newVar(ctx);
-  doc.write(`const ${discVar} = ${accessor}?.[${esc(def.discriminator)}];`);
+  doc.write(`const ${discVar} = ${accessor}?.[${esc2(def.discriminator)}];`);
   doc.write(`let ${outputVar};`);
   let firstBranch = true;
   const claimed = /* @__PURE__ */ new Set();
@@ -33518,7 +34081,7 @@ function generateDiscriminatedUnionCheck(doc, ctx, def, accessor) {
 }
 function literalEquality(ctx, accessor, value) {
   if (typeof value === "string")
-    return `${accessor} === ${esc(value)}`;
+    return `${accessor} === ${esc2(value)}`;
   if (typeof value === "number") {
     if (Number.isNaN(value))
       return `Number.isNaN(${accessor})`;
@@ -33650,7 +34213,7 @@ function emitOwnKeys(doc, ctx, accessor, kVar, body, onSymbol) {
 }
 function literalPropertyKey(ctx, key) {
   if (typeof key === "string")
-    return esc(key);
+    return esc2(key);
   return addConstant(ctx, key);
 }
 function generateMapCheck(doc, ctx, schema, accessor) {
@@ -38657,7 +39220,7 @@ __export(iso_exports2, {
   date: () => date3,
   datetime: () => datetime2,
   duration: () => duration2,
-  time: () => time2
+  time: () => time3
 });
 function datetime2(params) {
   return _isoDateTime(ZodISODateTime, params);
@@ -38665,7 +39228,7 @@ function datetime2(params) {
 function date3(params) {
   return _isoDate(ZodISODate, params);
 }
-function time2(params) {
+function time3(params) {
   return _isoTime(ZodISOTime, params);
 }
 function duration2(params) {
@@ -45033,6 +45596,9 @@ var StdioServerTransport = class {
   }
 };
 
+// src/mcp.ts
+import { fileURLToPath } from "node:url";
+
 // src/verify.ts
 import { spawnSync } from "node:child_process";
 var SHELL_META = /[;&|`$<>(){}\n\r\\]/;
@@ -45091,8 +45657,8 @@ ${r.output}
 }
 
 // src/snippet.ts
-import fs4 from "node:fs";
-import path6 from "node:path";
+import fs5 from "node:fs";
+import path7 from "node:path";
 var SNIPPET = `<!-- shift:begin -->
 ## Multi-agent protocol (shift)
 
@@ -45116,475 +45682,23 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
 <!-- shift:end -->
 `;
 function appendSnippet(file2) {
-  const existing = fs4.existsSync(file2) ? fs4.readFileSync(file2, "utf8") : "";
+  const existing = fs5.existsSync(file2) ? fs5.readFileSync(file2, "utf8") : "";
   if (existing.includes("<!-- shift:begin -->")) return `${file2} already has the shift block.`;
-  fs4.mkdirSync(path6.dirname(file2), { recursive: true });
-  fs4.writeFileSync(file2, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
+  fs5.mkdirSync(path7.dirname(file2), { recursive: true });
+  fs5.writeFileSync(file2, (existing ? existing.trimEnd() + "\n\n" : "") + SNIPPET);
   return `Added the shift block to ${file2}.`;
 }
 function instructionFiles(root, files) {
-  const chosen = files?.length ? files : ["AGENTS.md", ...fs4.existsSync(path6.join(root, "GEMINI.md")) ? ["GEMINI.md"] : []];
+  const chosen = files?.length ? files : ["AGENTS.md", ...fs5.existsSync(path7.join(root, "GEMINI.md")) ? ["GEMINI.md"] : []];
   return chosen.map((f) => {
-    const abs = path6.resolve(root, f);
-    if (path6.relative(root, abs).startsWith("..")) throw new Error(`shift: "${f}" is outside the project`);
+    const abs = path7.resolve(root, f);
+    if (path7.relative(root, abs).startsWith("..")) throw new Error(`shift: "${f}" is outside the project`);
     return abs;
   });
 }
 
-// src/dashboard.ts
-import { spawn as spawn2 } from "node:child_process";
-import path7 from "node:path";
-
-// src/pixel.ts
-function pixelSvg(bitmap, opts = {}) {
-  const w = Math.max(...bitmap.map((r) => r.length));
-  const h = bitmap.length;
-  const rects = [];
-  bitmap.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      if (row[x] !== "#") {
-        x++;
-        continue;
-      }
-      let end = x;
-      while (row[end] === "#") end++;
-      rects.push(`<rect x="${x}" y="${y}" width="${end - x}" height="1"/>`);
-      x = end;
-    }
-  });
-  const size = opts.size ?? 16;
-  const label = opts.title ? `role="img" aria-label="${opts.title}"` : `aria-hidden="true"`;
-  return `<svg class="px ${opts.className ?? ""}" viewBox="0 0 ${w} ${h}" width="${size * w / h}" height="${size}" shape-rendering="crispEdges" fill="currentColor" ${label}>${rects.join("")}</svg>`;
-}
-var GLYPHS = {
-  S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
-  H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-  I: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
-  F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-  T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."]
-};
-function wordmark(text2 = "SHIFT") {
-  const glyphs = [...text2].map((c2) => GLYPHS[c2] ?? GLYPHS.I);
-  return Array.from({ length: 7 }, (_, y) => glyphs.map((g) => g[y]).join("."));
-}
-var MARK = ["####....", "####....", "####....", "########", "########", "....####", "....####", "....####"];
-var ICONS = {
-  handover: ["..#.....", ".##.....", "########", ".##.....", "..#..#..", ".....##.", "########", ".....##."],
-  alert: ["...##...", "...##...", "..####..", "..#..#..", ".##..##.", ".#....#.", "##.##.##", "########"],
-  task: ["########", "#......#", "#.....##", "#....#.#", "##..#..#", "#.##...#", "#..#...#", "########"],
-  lock: ["..####..", ".#....#.", ".#....#.", "########", "#......#", "#..##..#", "#..##..#", "########"],
-  agent: ["...##...", "########", "#......#", "#.#..#.#", "#......#", "#.####.#", "#......#", "########"],
-  note: ["######..", "#....##.", "#.##..##", "#......#", "#.####.#", "#......#", "#.###..#", "########"],
-  activity: ["........", "....#...", "...#.#..", "#.#...#.", ".#.....#", "........", "........", "........"],
-  summary: ["########", "#......#", "#.####.#", "#......#", "#.####.#", "#......#", "#.##...#", "########"],
-  gear: ["...##...", ".#.##.#.", "..####..", "###..###", "###..###", "..####..", ".#.##.#.", "...##..."],
-  empty: ["##.##.##", "#......#", "........", "#......#", "#......#", "........", "#......#", "##.##.##"],
-  terminal: ["########", "#......#", "#.#....#", "#..#...#", "#.#....#", "#...##.#", "#......#", "########"],
-  search: [".####...", "#....#..", "#....#..", "#....#..", ".####...", ".....#..", "......#.", ".......#"],
-  copy: ["#####...", "#...#...", "#.######", "#.#....#", "###....#", "..#....#", "..#....#", "..######"]
-};
-var icon = (name, size = 16, title) => pixelSvg(ICONS[name], { size, title });
-
-// src/dashboard.ts
-var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-var time3 = (iso) => iso ? `<time datetime="${esc2(iso)}">${esc2(iso.replace("T", " ").slice(0, 16))}</time>` : "\u2013";
-var TONE = {
-  open: "active",
-  acked: "active",
-  doing: "active",
-  question: "active",
-  verified: "done",
-  done: "done",
-  confirmed: "done",
-  decision: "done",
-  disputed: "error",
-  blocked: "error",
-  warning: "error"
-};
-var tag = (label, tone = TONE[label] ?? "idle") => `<span class="tag ${tone}">${esc2(label)}</span>`;
-function emptyState(text2, hint, attrs = "") {
-  return `<div class="empty"${attrs}>${icon("empty", 24)}<p>${esc2(text2)}</p>${hint ? `<p class="dim">${hint}</p>` : ""}</div>`;
-}
-function sectionHead(id, title, ico, count, extra = "") {
-  return `<div class="head"><h2 id="${id}">${icon(ico, 14)}<span>${esc2(title)}</span>${count === void 0 ? "" : `<span class="count">${count}</span>`}</h2>${extra}</div>`;
-}
-function handoverCard(h, reviews) {
-  const latest = h.reviews.map((id) => reviews.get(id)).filter((r) => !!r).at(-1);
-  const claims = h.done.map((c2, i) => {
-    const v = latest?.verdicts.find((x) => x.claim === i);
-    return `<li><span class="idx">${i}</span><div>${v ? tag(v.verdict) + " " : ""}${esc2(c2.text)}${c2.evidence ? `<div class="dim">evidence: ${esc2(c2.evidence)}</div>` : ""}${c2.cmd ? `<div><code>$ ${esc2(c2.cmd)}</code></div>` : ""}${v?.note ? `<div class="err-text">${esc2(v.note)}</div>` : ""}</div></li>`;
-  }).join("");
-  const list2 = (title, items) => items.length ? `<h4>${title}</h4><ul class="plain">${items.map((i) => `<li>${esc2(i)}</li>`).join("")}</ul>` : "";
-  const g = h.git;
-  const meta3 = [
-    esc2(h.id),
-    g?.branch ? `branch <code>${esc2(g.branch)}</code>` : "",
-    g?.head ? `<code>${esc2(g.head.slice(0, 8))}</code>` : "",
-    h.acked_by ? `acked by ${esc2(h.acked_by)}` : ""
-  ].filter(Boolean).join(" \xB7 ");
-  const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c2) => c2.text), ...h.tasks ?? []].join(" ").toLowerCase();
-  return `<details class="card ho" data-status="${esc2(h.status)}" data-text="${esc2(search)}">
-<summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc2(h.from)}</b> \u2192 <b>${esc2(h.to)}</b></span><span class="goal">${esc2(
-    h.goal.split("\n")[0]
-  )}</span></span><span class="dim nowrap">${time3(h.created)} \xB7 ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
-<div class="body">
-<p class="dim">${meta3}</p>
-${h.goal.includes("\n") ? `<p>${esc2(h.goal)}</p>` : ""}
-${h.done.length ? `<h4>Claims</h4><ol class="claims">${claims}</ol>` : ""}
-${list2("Not done", h.not_done)}${list2("Next steps", h.next_steps)}${list2("Risks", h.risks)}${list2("Verification", h.verification)}${list2(
-    "Files",
-    h.files
-  )}${list2("Commits", g?.commits ?? [])}${list2("Tasks", h.tasks ?? [])}
-${latest ? `<h4>Review</h4><p>${tag(latest.result)} by ${esc2(latest.reviewer)} \xB7 ${time3(latest.created)}</p>${latest.summary ? `<p class="dim">${esc2(latest.summary)}</p>` : ""}` : ""}
-</div>
-</details>`;
-}
-function taskColumn(status, tasks, all) {
-  const items = tasks.length ? tasks.map((t) => {
-    const waits = unmetDeps(t, all);
-    const meta3 = [t.owner ? `@${esc2(t.owner)}` : "", waits.length ? `waits on ${waits.length}` : ""].filter(Boolean).join(" \xB7 ");
-    return `<li class="task ${TONE[status] ?? "idle"}"><b>${esc2(t.title)}</b><span class="dim">${esc2(t.id)}</span>${meta3 ? `<span class="dim">${meta3}</span>` : ""}</li>`;
-  }).join("") : `<li class="none dim">\u2014</li>`;
-  return `<div class="col"><h3>${tag(status)}<span class="count">${tasks.length}</span></h3><ul>${items}</ul></div>`;
-}
-var COMMANDS = [
-  ["/shift:init", "terminal", "Set up shift in a project"],
-  ["/shift:plan", "task", "Split work into tasks"],
-  ["/shift:handover", "handover", "Hand work over with claims"],
-  ["/shift:review", "alert", "Verify a pending handover"],
-  ["/shift:tasks", "summary", "Show the task board"],
-  ["/shift:status", "activity", "What is waiting for you"]
-];
-var CSS = `
-:root {
-  --bg:#111318; --surface:#20232A; --line:#34363D; --text:#F4F4F5; --dim:#9699A3; --lime:#D6FF72; --err:#FF6B6B;
-  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --gap: 12px;
-}
-* { box-sizing: border-box; }
-html { background: var(--bg); }
-body { margin: 0; color: var(--text); font: 13px/1.55 var(--mono); -webkit-font-smoothing: antialiased; }
-.px { display: inline-block; vertical-align: -2px; flex: none; }
-code { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding: 0 4px; border-radius: 2px; }
-h2, h3, h4 { margin: 0; font-weight: 600; }
-h4 { margin: 14px 0 6px; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
-p { margin: 6px 0; }
-.dim { color: var(--dim); }
-.nowrap { white-space: nowrap; }
-.err-text { color: var(--err); }
-
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px 48px; }
-header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
-.bar { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand .mark { color: var(--lime); }
-.project { color: var(--dim); border-left: 1px solid var(--line); padding-left: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.spacer { flex: 1; }
-.status { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); }
-.status .dot { width: 8px; height: 8px; background: var(--dim); }
-.status.live { color: var(--lime); border-color: var(--lime); }
-.status.live .dot { background: var(--lime); animation: blink 1.2s steps(1) infinite; }
-@keyframes blink { 50% { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { .status.live .dot { animation: none; } * { transition: none !important; } }
-
-section { margin-top: 28px; min-width: 0; }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
-h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
-h2 .px { color: var(--dim); }
-.count { color: var(--dim); font-weight: 400; margin-left: 4px; }
-.grid { display: grid; gap: var(--gap); }
-.stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 20px; }
-.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-.board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.tools { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-@media (max-width: 960px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: 1fr; } }
-@media (max-width: 560px) {
-  .board { grid-template-columns: 1fr; } .project { display: none; }
-  .wrap, .bar { padding-left: 12px; padding-right: 12px; }
-  .card .body { padding-left: 14px; } .settings summary span { display: none; }
-  .card summary { flex-direction: column; align-items: stretch; gap: 6px; }
-  .card .row { flex-wrap: wrap; row-gap: 6px; }
-  .card .goal { flex-basis: 100%; white-space: normal; padding-left: 20px; }
-  .card summary > .dim { padding-left: 20px; white-space: normal; align-self: flex-start; text-align: left; }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat { padding: 10px; gap: 10px; }
-}
-
-.stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
-.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
-.stat .px { color: var(--dim); }
-.stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.stat.active { border-color: var(--lime); }
-.stat.active .px, .stat.active .num { color: var(--lime); }
-.stat.error .px, .stat.error .num { color: var(--err); }
-.summary { padding: 12px 14px; white-space: pre-wrap; }
-
-.tag { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 2px; font-size: 11px; line-height: 18px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); white-space: nowrap; }
-.tag.active { color: var(--bg); background: var(--lime); border-color: var(--lime); }
-.tag.error { color: var(--err); border-color: var(--err); }
-.tag.done { color: var(--text); border-color: var(--text); }
-
-.card summary, .chip, .tool, button { cursor: pointer; }
-.card, .tool { transition: transform 80ms steps(2), box-shadow 80ms steps(2); }
-.card:hover, .tool:hover { transform: translate(-2px, -2px); box-shadow: 2px 2px 0 var(--line); }
-:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
-.card summary:focus-visible { outline-offset: -2px; }
-button:disabled { opacity: .4; cursor: not-allowed; }
-
-.card { margin-bottom: 8px; }
-.card summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; flex-wrap: wrap; }
-.card summary::-webkit-details-marker { display: none; }
-.tog { width: 10px; flex: none; color: var(--dim); }
-.tog::before { content: "+"; }
-.card[open] .tog::before { content: "-"; color: var(--lime); }
-.card[open] { border-color: var(--dim); }
-.card .row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
-.card .who { white-space: nowrap; }
-.card .goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.card .body { padding: 4px 14px 14px 34px; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
-.claims { list-style: none; padding: 0; margin: 0; }
-.claims li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
-.claims li:first-child { border-top: 0; }
-.idx { color: var(--dim); min-width: 18px; }
-ul.plain { margin: 0; padding-left: 18px; list-style: square; }
-ul.plain li::marker { color: var(--line); }
-
-.toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.field { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 0 8px; color: var(--dim); }
-.field:focus-within { border-color: var(--lime); color: var(--lime); }
-.field input { background: transparent; border: 0; outline: 0; color: var(--text); font: inherit; padding: 4px 0; width: 170px; max-width: 46vw; }
-.field input::placeholder { color: var(--dim); }
-.chip { background: var(--bg); color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; }
-.chip:hover { color: var(--text); border-color: var(--dim); }
-.chip[aria-pressed="true"] { color: var(--bg); background: var(--lime); border-color: var(--lime); }
-#nomatch { display: none; }
-
-.col { padding: 10px; min-width: 0; }
-.col h3 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.col ul { list-style: none; margin: 0; padding: 0; }
-.task { display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 8px 10px; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-left-width: 3px; border-radius: 2px; overflow-wrap: anywhere; }
-.task.active { border-left-color: var(--lime); }
-.task.error { border-left-color: var(--err); }
-.task.done b { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--line); }
-.none { padding: 8px 0; }
-
-.tablebox { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
-tr:first-child th { border-top: 0; }
-th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-.n { text-align: right; font-variant-numeric: tabular-nums; }
-.on { color: var(--lime); }
-.sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--line); }
-.sq.on { background: var(--lime); }
-
-.feed { list-style: none; margin: 0; padding: 0 12px; }
-.feed li { padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.feed li:first-child { border-top: 0; }
-
-.tool { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 12px; color: var(--text); font: inherit; }
-.tool .px { color: var(--lime); margin-top: 2px; }
-.tool b { display: block; }
-.tool .done-msg { display: none; color: var(--lime); }
-.tool.copied { border-color: var(--lime); }
-.tool.copied .done-msg { display: inline; }
-.tool.copied .hint { display: none; }
-
-.settings { position: relative; }
-.settings summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px; color: var(--dim); cursor: pointer; }
-.settings summary::-webkit-details-marker { display: none; }
-.settings summary:hover, .settings[open] summary { color: var(--lime); border-color: var(--lime); }
-.settings .panel { position: absolute; right: 0; top: calc(100% + 6px); width: min(340px, 90vw); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; box-shadow: 4px 4px 0 var(--bg); }
-.kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); }
-.kv:first-child { border-top: 0; }
-.kv code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
-
-.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 12px; text-align: center; color: var(--dim); }
-.empty p { margin: 0; }
-.empty .px { color: var(--line); margin-bottom: 6px; }
-footer { margin-top: 36px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--dim); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
-`;
-var SCRIPT = `
-(function () {
-  var q = document.getElementById("q"), list = document.getElementById("ho-list"), none = document.getElementById("nomatch");
-  var chips = document.querySelectorAll(".chip"), filter = "all";
-  function apply() {
-    if (!list) return;
-    var term = q ? q.value.trim().toLowerCase() : "", shown = 0;
-    list.querySelectorAll(".ho").forEach(function (el) {
-      var ok = (filter === "all" || el.dataset.status === filter) && (!term || el.dataset.text.indexOf(term) !== -1);
-      el.hidden = !ok;
-      if (ok) shown++;
-    });
-    if (none) none.style.display = shown ? "none" : "flex";
-  }
-  chips.forEach(function (c) {
-    c.addEventListener("click", function () {
-      filter = c.dataset.filter;
-      chips.forEach(function (o) { o.setAttribute("aria-pressed", String(o === c)); });
-      apply();
-    });
-  });
-  if (q) q.addEventListener("input", apply);
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
-    if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
-  });
-  document.querySelectorAll(".tool").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var done = function () { b.classList.add("copied"); setTimeout(function () { b.classList.remove("copied"); }, 1400); };
-      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
-    });
-  });
-})();
-`;
-function renderDashboard(store, opts = {}) {
-  const handovers = store.readAll("handovers").reverse();
-  const reviews = new Map(store.readAll("reviews", { archived: true }).map((r) => [r.id, r]));
-  const tasks = listTasks(store);
-  const locks = store.locks();
-  const active = store.activeAgents();
-  const presence = store.presence();
-  const stats = agentStats(store);
-  const events = store.events(40).reverse();
-  const summary = store.summary();
-  const notes = store.listNotes({ limit: 20 }).reverse();
-  const cfg = store.config();
-  const project = store.root.split(/[\\/]/).pop() ?? store.root;
-  const open2 = handovers.filter((h) => h.status === "open" || h.status === "acked").length;
-  const disputed = handovers.filter((h) => h.status === "disputed").length;
-  const doing = tasks.filter((t) => t.status === "doing").length;
-  const live = !!opts.refreshSeconds;
-  const statuses = ["todo", "doing", "blocked", "done"];
-  const stat = (label, value, ico, tone) => `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div></div></div>`;
-  const settings = [
-    ["lock_mode", cfg.lock_mode],
-    ["auto_claim", String(cfg.auto_claim)],
-    ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
-    ["notify", String(cfg.notify)],
-    ["remind_handover", String(cfg.remind_handover)],
-    ["worktree_dir", cfg.worktree_dir]
-  ].map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc2(v)}</code></div>`).join("");
-  const filters = ["all", "open", "acked", "disputed", "partial", "verified"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
-  const agentsTable = `<div class="tablebox"><table><tr><th>agent</th><th class="n">handovers</th><th class="n">disputed</th><th class="n">dispute rate</th><th>last seen</th></tr>${stats.map((s) => {
-    const on = active.some((a) => a.agent === s.agent);
-    const rate = s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%";
-    return `<tr><td><span class="sq ${on ? "on" : ""}"></span>${esc2(s.agent)}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="${on ? "on" : "dim"}">${time3(presence[s.agent]?.last_seen)}</td></tr>`;
-  }).join("")}</table></div>`;
-  const locksTable = `<div class="tablebox"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
-    (l) => `<tr><td><code>${esc2(l.path)}</code></td><td>${esc2(l.agent)}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc2(
-      l.reason
-    )}</td><td class="dim">${time3(l.expires)}</td></tr>`
-  ).join("")}</table></div>`;
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-${live ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
-<title>shift \xB7 ${esc2(project)}</title>
-<style>${CSS}</style>
-</head>
-<body>
-<header>
-<div class="bar">
-  <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
-  <span class="project" title="${esc2(store.root)}">${esc2(project)}</span>
-  <span class="spacer"></span>
-  <span class="status ${live ? "live" : ""}" role="status"><span class="dot"></span>${live ? `live \xB7 ${opts.refreshSeconds}s` : `snapshot \xB7 ${time3((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span>
-  <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
-    <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
-  </details>
-</div>
-</header>
-<main class="wrap">
-
-<div class="grid stats">
-${stat("open handovers", open2, "handover", "active")}
-${stat("disputed", disputed, "alert", "error")}
-${stat("tasks in progress", doing, "task", "active")}
-${stat("locks", locks.length, "lock", "active")}
-${stat("active agents", active.length, "agent", "active")}
-</div>
-
-${summary ? `<section>${sectionHead("summary", "Project summary", "summary")}<div class="summary">${esc2(summary.text)}</div></section>` : ""}
-
-<section aria-labelledby="handovers">
-${sectionHead(
-    "handovers",
-    "Handovers",
-    "handover",
-    handovers.length,
-    handovers.length ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}</div>` : ""
-  )}
-${handovers.length ? `<div id="ho-list">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", void 0, ' id="nomatch"')}` : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")}
-</section>
-
-<section aria-labelledby="tasks">
-${sectionHead("tasks", "Tasks", "task", tasks.length)}
-${tasks.length ? `<div class="grid board">${statuses.map((s) => taskColumn(s, tasks.filter((t) => t.status === s), tasks)).join("")}</div>` : emptyState("The board is empty.", "Split work into tasks with <code>/shift:plan</code>.")}
-</section>
-
-<div class="grid two">
-<section aria-labelledby="agents">
-${sectionHead("agents", "Agents", "agent", stats.length)}
-${stats.length ? agentsTable : emptyState("No agent activity yet.")}
-</section>
-
-<section aria-labelledby="locks">
-${sectionHead("locks", "Locks", "lock", locks.length)}
-${locks.length ? locksTable : emptyState("No locks.", "Files are locked automatically while an agent edits them.")}
-</section>
-
-<section aria-labelledby="notes">
-${sectionHead("notes", "Notes", "note", notes.length)}
-${notes.length ? `<ul class="feed">${notes.map(
-    (n) => `<li>${tag(n.kind)} <b>${esc2(n.author)}</b>${n.to ? ` \u2192 ${esc2(n.to)}` : ""}: ${esc2(n.text.split("\n")[0])} <span class="dim">${time3(n.created)}</span></li>`
-  ).join("")}</ul>` : emptyState("No notes yet.")}
-</section>
-
-<section aria-labelledby="activity">
-${sectionHead("activity", "Activity", "activity", events.length)}
-${events.length ? `<ul class="feed">${events.map((e) => `<li><span class="dim">${time3(e.ts)}</span> <b>${esc2(e.agent)}</b> <span class="dim">${esc2(e.type)}</span> ${esc2(e.summary)}</li>`).join("")}</ul>` : emptyState("Nothing happened yet.")}
-</section>
-</div>
-
-<section aria-labelledby="commands">
-${sectionHead("commands", "Commands", "terminal")}
-<div class="grid tools">${COMMANDS.map(
-    ([cmd, ico, desc]) => `<button type="button" class="tool" data-copy="${esc2(cmd)}">${icon(ico, 16)}<span><b>${esc2(cmd)}</b><span class="dim hint">${esc2(
-      desc
-    )}</span><span class="done-msg">copied to clipboard</span></span></button>`
-  ).join("")}</div>
-</section>
-
-<footer><span>${pixelSvg(MARK, { size: 10 })} shift</span><span>${esc2(store.root)}</span></footer>
-</main>
-<script>${SCRIPT}</script>
-</body>
-</html>
-`;
-}
-function writeDashboard(store, opts = {}) {
-  const out = path7.resolve(opts.out ?? path7.join(store.dir, "dashboard.html"));
-  writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds }));
-  return out;
-}
-function openFile(file2) {
-  const [cmd, args] = process.platform === "darwin" ? ["open", [file2]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", file2]] : ["xdg-open", [file2]];
-  try {
-    const child = spawn2(cmd, args, { detached: true, stdio: "ignore" });
-    child.on("error", () => {
-    });
-    child.unref();
-  } catch {
-  }
-}
-
 // src/mcp.ts
-var VERSION = true ? "0.2.0" : "dev";
+var VERSION = true ? "0.3.0" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -45596,16 +45710,44 @@ function guard(fn) {
   };
 }
 var lockLine = (l) => `${l.path} \u2014 ${l.agent}: ${l.reason} (until ${l.expires})`;
-function createServer(store, agentOverride) {
+function createServer(initialStore, agentOverride, opts = {}) {
+  let store = initialStore;
   const server = new McpServer({ name: "shift", version: VERSION });
   const agent = () => agentOverride ?? resolveAgent(server.server.getClientVersion()?.name);
-  const g = (fn) => guard((args) => {
-    try {
-      store.touch(agent());
-    } catch {
-    }
-    return fn(args);
-  });
+  let ready = Promise.resolve();
+  if (opts.rootsFallback) {
+    let release;
+    ready = new Promise((r) => release = r);
+    const timer = setTimeout(() => release(), 3e3);
+    server.server.oninitialized = () => {
+      void (async () => {
+        try {
+          if (server.server.getClientCapabilities()?.roots) {
+            const { roots } = await server.server.listRoots();
+            const local = roots.map((r) => r.uri).find((u) => u.startsWith("file://"));
+            if (local) store = openStore(fileURLToPath(local));
+          }
+        } catch {
+        } finally {
+          clearTimeout(timer);
+          release();
+        }
+      })();
+    };
+  }
+  const g = (fn) => {
+    const run = guard((args) => {
+      try {
+        store.touch(agent());
+      } catch {
+      }
+      return fn(args);
+    });
+    return async (args) => {
+      await ready;
+      return run(args);
+    };
+  };
   server.registerTool(
     "shift_init",
     {
@@ -45626,14 +45768,17 @@ function createServer(store, agentOverride) {
   server.registerTool(
     "shift_dashboard",
     {
-      description: "Write the HTML dashboard (.shift/dashboard.html: handovers, tasks, agents, locks, activity) and optionally open it in the browser.",
-      inputSchema: { open: external_exports.boolean().optional().describe("Open it with the default browser (default true).") }
+      description: "Open the project's dashboard (.shift/dashboard.html: handovers, tasks, agents, locks, activity). There is one dashboard per project, shared by all agents; it updates itself when any agent changes something. If another agent opened it in the last minute, no second browser tab is opened unless force=true.",
+      inputSchema: {
+        open: external_exports.boolean().optional().describe("Open it in the default browser (default true)."),
+        force: external_exports.boolean().optional().describe("Open a tab even if one was opened in the last minute (the user closed it).")
+      }
     },
-    g(({ open: open2 }) => {
+    g(({ open: open2, force }) => {
       if (!store.initialized) throw new Error("shift: not set up in this project yet; run shift_init first");
       const out = writeDashboard(store);
-      if (open2 !== false) openFile(out);
-      return `Dashboard: ${out}`;
+      if (open2 === false) return `Dashboard written: ${out} (it updates itself; not opened).`;
+      return openDashboardOnce(store, out, force) ? `Opened the dashboard: ${out}. It updates itself whenever any agent changes something.` : `The dashboard was opened less than a minute ago, so no second tab was opened: ${out}. It is the same live page for every agent. Pass force=true if the user closed it.`;
     })
   );
   server.registerTool(
@@ -45967,13 +46112,15 @@ ${c2.map(lockLine).join("\n")}` : "Free.";
   return server;
 }
 async function runMcp() {
-  const store = openStore(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  const server = createServer(store);
+  const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const store = openStore(dir);
+  const outside = !process.env.SHIFT_ROOT && !store.initialized && !gitToplevel(dir);
+  const server = createServer(store, void 0, { rootsFallback: outside });
   await server.connect(new StdioServerTransport());
 }
 
 // src/worktree.ts
-import fs5 from "node:fs";
+import fs6 from "node:fs";
 import path8 from "node:path";
 function worktreeBase(store) {
   const pattern = store.config().worktree_dir.replace(/\{repo\}/g, path8.basename(store.root));
@@ -45995,9 +46142,9 @@ function listWorktrees(store) {
 function addWorktree(store, agent, name, base) {
   if (!NAME.test(name)) throw new Error(`shift: invalid worktree name "${name}" (letters, digits, . _ -)`);
   const dir = path8.join(worktreeBase(store), name);
-  if (fs5.existsSync(dir)) throw new Error(`shift: ${dir} already exists`);
+  if (fs6.existsSync(dir)) throw new Error(`shift: ${dir} already exists`);
   const branch = `shift/${name}`;
-  fs5.mkdirSync(path8.dirname(dir), { recursive: true });
+  fs6.mkdirSync(path8.dirname(dir), { recursive: true });
   runGit(store.root, ["worktree", "add", "-b", branch, dir, ...base ? [base] : []]);
   store.init();
   store.log(agent, "worktree.add", `${name} on ${branch}`);
@@ -46109,7 +46256,7 @@ Usage:
   shiftctl verify ID [--yes] [--record] [--agent NAME]
                                         run the claim commands of a handover (asks first unless --yes);
                                         --record writes the result as a review by NAME (default human)
-  shiftctl hooks-config gemini|codex     print the hooks block to paste into that agent's config
+  shiftctl hooks-config gemini|codex|antigravity   print the hooks block for that agent's config
   shiftctl hook session-start --agent NAME [--format claude|gemini|codex]
   shiftctl hook pre-tool-use --agent NAME [--format claude|gemini|codex]
   shiftctl hook session-end --agent NAME
@@ -46200,7 +46347,10 @@ ${info("start an agent there, for example:")}
       const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || void 0 });
       const out = render();
       console.log(ok(`dashboard ${c.bold(out)}`));
-      if (rest.includes("--open")) openFile(out);
+      if (rest.includes("--open")) {
+        if (flag(rest, "--out")) openFile(out);
+        else if (!openDashboardOnce(store, out, rest.includes("--force"))) console.log(info("already opened in the last minute; same live page (use --force for a new tab)"));
+      }
       if (!watch) return 0;
       console.log(`${c.lime("\u25A0")} ${c.lime(`live \xB7 every ${watch}s`)} ${c.dim("\xB7 Ctrl+C to stop")}`);
       setInterval(() => {
@@ -46231,7 +46381,9 @@ ${rule()}
     }
     case "hooks-config": {
       const host = rest.find((a) => !a.startsWith("--"));
-      if (host !== "gemini" && host !== "codex") throw new Error("usage: shiftctl hooks-config gemini|codex [--bin PATH]");
+      if (host !== "gemini" && host !== "codex" && host !== "antigravity")
+        throw new Error("usage: shiftctl hooks-config gemini|codex|antigravity [--bin PATH]");
+      console.error(info(hooksConfigHint(host)));
       console.log(hooksConfig(host, flag(rest, "--bin") ?? process.argv[1]));
       return 0;
     }
@@ -46243,13 +46395,19 @@ ${rule()}
       return 0;
     case "hook": {
       const agent = flag(rest, "--agent");
+      const fmt = flag(rest, "--format") ?? "claude";
       try {
-        const fmt = flag(rest, "--format") ?? "claude";
-        if (!["claude", "gemini", "codex"].includes(fmt)) throw new Error(`unknown --format "${fmt}"`);
+        if (!["claude", "gemini", "codex", "antigravity"].includes(fmt)) throw new Error(`unknown --format "${fmt}"`);
         const out = rest[0] === "session-start" ? sessionStart(agent, void 0, fmt) : rest[0] === "pre-tool-use" ? preToolUse(agent, void 0, fmt) : rest[0] === "session-end" ? sessionEnd(agent) : rest[0] === "stop" && fmt === "claude" ? stop(agent) : void 0;
         if (out) process.stdout.write(out);
       } catch (err) {
-        process.stderr.write(`shift hook error: ${err.message}
+        const message = err.message;
+        if (fmt === "codex" && rest[0] === "pre-tool-use" && codexFailsClosed(process.cwd())) {
+          process.stdout.write(codexPreToolDeny(`shift lock check failed; edit blocked: ${message}`));
+        } else if (fmt === "antigravity" && rest[0] === "pre-tool-use") {
+          process.stdout.write(ANTIGRAVITY_ALLOW);
+        }
+        process.stderr.write(`shift hook error: ${message}
 `);
       }
       return 0;

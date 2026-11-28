@@ -1,6 +1,7 @@
 const KNOWN: Array<[RegExp, string]> = [
   [/claude/, "claude"],
   [/codex/, "codex"],
+  [/antigravity|\bagy\b/, "antigravity"],
   [/gemini/, "gemini"],
   [/cursor/, "cursor"],
   [/copilot/, "copilot"],

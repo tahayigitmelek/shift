@@ -33,3 +33,6 @@ try {
 } finally {
   rmSync(tmp);
 }
+
+// the Antigravity plugin, from the same bundle, commands and skills
+await import(new URL("./scripts/antigravity-plugin.mjs", import.meta.url).href);

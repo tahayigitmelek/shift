@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { writeAtomic } from "./fsutil.js";
 import { icon, type IconName, MARK, pixelSvg, wordmark } from "./pixel.js";
@@ -69,7 +70,7 @@ function handoverCard(h: Handover, reviews: Map<string, Review>): string {
     .filter(Boolean)
     .join(" · ");
   const search = [h.id, h.from, h.to, h.goal, ...h.done.map((c) => c.text), ...(h.tasks ?? [])].join(" ").toLowerCase();
-  return `<details class="card ho" data-status="${esc(h.status)}" data-text="${esc(search)}">
+  return `<details class="card ho" data-id="${esc(h.id)}" data-status="${esc(h.status)}" data-text="${esc(search)}">
 <summary><span class="row"><span class="tog" aria-hidden="true"></span>${tag(h.status)}<span class="who"><b>${esc(h.from)}</b> → <b>${esc(h.to)}</b></span><span class="goal">${esc(
     h.goal.split("\n")[0],
   )}</span></span><span class="dim nowrap">${time(h.created)} · ${h.done.length} claim${h.done.length === 1 ? "" : "s"}</span></summary>
@@ -292,6 +293,36 @@ const SCRIPT = `
     if (e.key === "/" && q && document.activeElement !== q) { e.preventDefault(); q.focus(); }
     if (e.key === "Escape" && q && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
   });
+  // live mode: reload on a timer, keeping what the user had open, filtered and scrolled
+  var KEY = "shift-ui:" + location.pathname, every = Number(document.body.dataset.refresh) || 0;
+  function save() {
+    try {
+      var open = [];
+      document.querySelectorAll(".ho[open]").forEach(function (el) { open.push(el.dataset.id); });
+      sessionStorage.setItem(KEY, JSON.stringify({ open: open, filter: filter, q: q ? q.value : "", y: window.scrollY,
+        settings: !!document.querySelector(".settings[open]") }));
+    } catch (e) {}
+  }
+  try {
+    var st = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    if (st) {
+      (st.open || []).forEach(function (id) { var el = document.querySelector('.ho[data-id="' + id + '"]'); if (el) el.open = true; });
+      if (q && st.q) q.value = st.q;
+      if (st.filter) chips.forEach(function (c) { if (c.dataset.filter === st.filter) c.click(); });
+      if (st.settings) { var s = document.querySelector(".settings"); if (s) s.open = true; }
+      apply();
+      window.scrollTo(0, st.y || 0);
+    }
+  } catch (e) {}
+  window.addEventListener("beforeunload", save);
+  if (every > 0) {
+    setInterval(function () {
+      // never yank the page while someone is typing in the filter
+      if (document.activeElement === q || document.hidden) return;
+      save();
+      location.reload();
+    }, every * 1000);
+  }
   document.querySelectorAll(".tool").forEach(function (b) {
     b.addEventListener("click", function () {
       var done = function () { b.classList.add("copied"); setTimeout(function () { b.classList.remove("copied"); }, 1400); };
@@ -366,11 +397,10 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-${live ? `<meta http-equiv="refresh" content="${opts.refreshSeconds}">` : ""}
 <title>shift · ${esc(project)}</title>
 <style>${CSS}</style>
 </head>
-<body>
+<body data-refresh="${live ? opts.refreshSeconds : 0}">
 <header>
 <div class="bar">
   <span class="brand">${pixelSvg(MARK, { size: 18, className: "mark", title: "shift" })}${pixelSvg(wordmark(), { size: 14 })}</span>
@@ -477,11 +507,47 @@ ${sectionHead("commands", "Commands", "terminal")}
 `;
 }
 
-/** Write the dashboard (default .shift/dashboard.html) and return its path. */
+/** Seconds between reloads of the shared dashboard page. */
+export const LIVE_REFRESH_SECONDS = 5;
+
+export const dashboardPath = (store: Store) => path.join(store.dir, "dashboard.html");
+
+/**
+ * Write the dashboard (default .shift/dashboard.html) and return its path. There is one dashboard
+ * per project, shared by every agent and worktree; it reloads itself every LIVE_REFRESH_SECONDS.
+ */
 export function writeDashboard(store: Store, opts: { out?: string; refreshSeconds?: number } = {}): string {
-  const out = path.resolve(opts.out ?? path.join(store.dir, "dashboard.html"));
-  writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds }));
+  const out = path.resolve(opts.out ?? dashboardPath(store));
+  writeAtomic(out, renderDashboard(store, { refreshSeconds: opts.refreshSeconds ?? LIVE_REFRESH_SECONDS }));
   return out;
+}
+
+/** Re-render the shared dashboard after a change, but only once someone has opened it. Never throws. */
+export function refreshDashboardIfOpen(store: Store): void {
+  try {
+    if (fs.existsSync(dashboardPath(store))) writeDashboard(store);
+  } catch {
+    // the dashboard is a view; a failed render must never fail the write that triggered it
+  }
+}
+
+const OPEN_DEDUPE_MS = 60_000;
+
+/**
+ * Open the shared dashboard in the browser unless another agent opened it in the last minute
+ * (two agents asked at once: one tab is enough). Returns whether a browser was launched.
+ */
+export function openDashboardOnce(store: Store, file: string, force = false, opener: (f: string) => void = openFile): boolean {
+  const stamp = path.join(store.dir, "ui.json");
+  try {
+    const last = JSON.parse(fs.readFileSync(stamp, "utf8")).opened_at as string;
+    if (!force && Date.now() - Date.parse(last) < OPEN_DEDUPE_MS) return false;
+  } catch {
+    // never opened yet
+  }
+  writeAtomic(stamp, JSON.stringify({ opened_at: new Date().toISOString() }));
+  opener(file);
+  return true;
 }
 
 /** Open a file with the desktop's default app. Best effort, never throws. */

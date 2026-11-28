@@ -3,6 +3,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { resolveAgent } from "./identity.js";
 import { handoverLine, noteLine, renderHandover, renderNote, renderReview } from "./render.js";
+import { fileURLToPath } from "node:url";
+import { gitToplevel } from "./git.js";
 import { openStore, Store } from "./store.js";
 import { statusText } from "./summary.js";
 import type { HandoverStatus, Lock } from "./types.js";
@@ -22,7 +24,7 @@ import {
 } from "./tasks.js";
 import { agentStats, renderStats } from "./stats.js";
 import { appendSnippet, instructionFiles } from "./snippet.js";
-import { openFile, writeDashboard } from "./dashboard.js";
+import { openDashboardOnce, writeDashboard } from "./dashboard.js";
 
 declare const __SHIFT_VERSION__: string;
 // injected by esbuild from package.json; "dev" when running from source (tests)
@@ -44,17 +46,50 @@ function guard<A>(fn: (args: A) => string): (args: A) => ToolResult {
 
 const lockLine = (l: Lock) => `${l.path} — ${l.agent}: ${l.reason} (until ${l.expires})`;
 
-export function createServer(store: Store, agentOverride?: string): McpServer {
+/**
+ * @param rootsFallback the server started outside any project (desktop apps often spawn it in / or
+ *   the home dir): ask the client for its workspace roots and use the first local one.
+ */
+export function createServer(initialStore: Store, agentOverride?: string, opts: { rootsFallback?: boolean } = {}): McpServer {
+  let store = initialStore;
   const server = new McpServer({ name: "shift", version: VERSION });
   const agent = () => agentOverride ?? resolveAgent(server.server.getClientVersion()?.name);
   // every tool call doubles as a heartbeat; presence must never make a tool fail
-  const g = <A>(fn: (args: A) => string) =>
-    guard<A>((args) => {
+  let ready: Promise<void> = Promise.resolve();
+  if (opts.rootsFallback) {
+    let release!: () => void;
+    ready = new Promise((r) => (release = r));
+    // never hang tools if the client is slow to answer roots/list
+    const timer = setTimeout(() => release(), 3000);
+    server.server.oninitialized = () => {
+      void (async () => {
+        try {
+          if (server.server.getClientCapabilities()?.roots) {
+            const { roots } = await server.server.listRoots();
+            const local = roots.map((r) => r.uri).find((u) => u.startsWith("file://"));
+            if (local) store = openStore(fileURLToPath(local));
+          }
+        } catch {
+          // keep the startup directory
+        } finally {
+          clearTimeout(timer);
+          release();
+        }
+      })();
+    };
+  }
+  const g = <A>(fn: (args: A) => string) => {
+    const run = guard<A>((args) => {
       try {
         store.touch(agent());
       } catch {}
       return fn(args);
     });
+    return async (args: A) => {
+      await ready;
+      return run(args);
+    };
+  };
 
   server.registerTool(
     "shift_init",
@@ -81,14 +116,20 @@ export function createServer(store: Store, agentOverride?: string): McpServer {
   server.registerTool(
     "shift_dashboard",
     {
-      description: "Write the HTML dashboard (.shift/dashboard.html: handovers, tasks, agents, locks, activity) and optionally open it in the browser.",
-      inputSchema: { open: z.boolean().optional().describe("Open it with the default browser (default true).") },
+      description:
+        "Open the project's dashboard (.shift/dashboard.html: handovers, tasks, agents, locks, activity). There is one dashboard per project, shared by all agents; it updates itself when any agent changes something. If another agent opened it in the last minute, no second browser tab is opened unless force=true.",
+      inputSchema: {
+        open: z.boolean().optional().describe("Open it in the default browser (default true)."),
+        force: z.boolean().optional().describe("Open a tab even if one was opened in the last minute (the user closed it)."),
+      },
     },
-    g(({ open }) => {
+    g(({ open, force }) => {
       if (!store.initialized) throw new Error("shift: not set up in this project yet; run shift_init first");
       const out = writeDashboard(store);
-      if (open !== false) openFile(out);
-      return `Dashboard: ${out}`;
+      if (open === false) return `Dashboard written: ${out} (it updates itself; not opened).`;
+      return openDashboardOnce(store, out, force)
+        ? `Opened the dashboard: ${out}. It updates itself whenever any agent changes something.`
+        : `The dashboard was opened less than a minute ago, so no second tab was opened: ${out}. It is the same live page for every agent. Pass force=true if the user closed it.`;
     }),
   );
 
@@ -451,8 +492,11 @@ export function createServer(store: Store, agentOverride?: string): McpServer {
 }
 
 export async function runMcp(): Promise<void> {
-  // Claude Code exports CLAUDE_PROJECT_DIR; other hosts launch the server in the project dir
-  const store = openStore(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  const server = createServer(store);
+  // Claude Code exports CLAUDE_PROJECT_DIR; CLIs launch the server in the project dir
+  const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const store = openStore(dir);
+  // started outside any project and no SHIFT_ROOT: ask the client for its workspace instead
+  const outside = !process.env.SHIFT_ROOT && !store.initialized && !gitToplevel(dir);
+  const server = createServer(store, undefined, { rootsFallback: outside });
   await server.connect(new StdioServerTransport());
 }

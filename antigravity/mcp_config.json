@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "shift": {
+      "command": "sh",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/shift",
+        "mcp"
+      ],
+      "env": {
+        "SHIFT_AGENT": "antigravity"
+      }
+    }
+  }
+}

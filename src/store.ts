@@ -3,6 +3,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { newId, readIfExists, withMutex, writeAtomic } from "./fsutil.js";
 import { gitBranch, gitInfo, gitMainWorktree, gitToplevel } from "./git.js";
+import { refreshDashboardIfOpen } from "./dashboard.js";
 import { notificationFor, sendNotification } from "./notify.js";
 import { fromDoc, renderHandover, renderNote, renderReview, toDoc } from "./render.js";
 import type {
@@ -124,7 +125,7 @@ export class Store {
     if (!fs.existsSync(this.p("config.yml"))) writeAtomic(this.p("config.yml"), CONFIG_HEADER + YAML.stringify(DEFAULT_CONFIG));
     // ephemeral state stays out of git; add missing lines so older projects pick up new entries
     const ignore = readIfExists(this.p(".gitignore")) ?? "";
-    const missing = ["locks.json", "presence.json", "dashboard.html", ".mutex/", "*.tmp"].filter((l) => !ignore.split("\n").includes(l));
+    const missing = ["locks.json", "presence.json", "dashboard.html", "ui.json", ".mutex/", "*.tmp"].filter((l) => !ignore.split("\n").includes(l));
     if (missing.length) writeAtomic(this.p(".gitignore"), ignore + (ignore && !ignore.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
   }
 
@@ -138,6 +139,7 @@ export class Store {
   log(agent: string, type: string, summary: string, ref?: string): void {
     const ev: Event = { ts: this.now(), agent, type, ref, summary };
     fs.appendFileSync(this.p("log.jsonl"), JSON.stringify(ev) + "\n");
+    refreshDashboardIfOpen(this);
     const cfg = this.config();
     if (cfg.notify) {
       const msg = notificationFor(ev);

@@ -184,7 +184,8 @@ describe("dashboard", () => {
     expect(html).not.toContain("<script>alert");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("a &amp; b");
-    expect(html).toContain('http-equiv="refresh" content="5"');
+    expect(html).toContain('data-refresh="5"');
+    expect(html).not.toContain('http-equiv="refresh"');
     for (const id of ["handovers", "tasks", "agents", "locks", "notes", "activity", "commands"]) expect(html).toContain(`<h2 id="${id}">`);
     expect(html).toContain("live · 5s");
     expect(html).toContain("#D6FF72");
@@ -234,7 +235,9 @@ describe("hook adapters", () => {
     const codex = hooksConfig("codex", "/opt/shift/dist/shiftctl.mjs");
     expect(codex).toContain('"^apply_patch$"');
     expect(codex).toContain("--format codex");
-    const gemini = JSON.parse(hooksConfig("gemini", "/opt/shift/dist/shiftctl.mjs").split("\n").slice(1).join("\n"));
+    expect(() => JSON.parse(codex)).not.toThrow();
+    const gemini = JSON.parse(hooksConfig("gemini", "/opt/shift/dist/shiftctl.mjs"));
+    expect(JSON.parse(codex).hooks.SessionStart[0].matcher).toContain("fork");
     expect(gemini.hooks.BeforeTool[0].matcher).toBe("write_file|replace");
   });
 });
@@ -282,5 +285,132 @@ describe("pixel + terminal theme", () => {
     expect(term.styleStatus(text)).toContain("\x1b[38;2;255;107;107m[disputed]");
     expect(term.banner().split("\n")).toHaveLength(4);
     delete process.env.FORCE_COLOR;
+  });
+});
+
+describe("codex fail-closed scope", () => {
+  const garbage = { tool_name: "apply_patch", tool_input: { command: "not a patch" } };
+
+  it("leaves projects without shift alone", async () => {
+    const { preToolUse, codexFailsClosed } = await import("../src/hooks.js");
+    const bare = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shift-bare-")));
+    expect(preToolUse("codex", { cwd: bare, ...garbage }, "codex")).toBeUndefined();
+    expect(codexFailsClosed(bare)).toBe(false);
+  });
+
+  it("denies unreadable patches where locks are enforced, not when lock_mode is off", async () => {
+    const { preToolUse, codexFailsClosed } = await import("../src/hooks.js");
+    const out = JSON.parse(preToolUse("codex", { cwd: root, ...garbage }, "codex")!);
+    expect(out.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(codexFailsClosed(root)).toBe(true);
+    setConfig({ lock_mode: "off" });
+    expect(preToolUse("codex", { cwd: root, ...garbage }, "codex")).toBeUndefined();
+    expect(codexFailsClosed(root)).toBe(false);
+    fs.writeFileSync(path.join(root, ".shift/config.yml"), "lock_mode: [unclosed");
+    expect(codexFailsClosed(root)).toBe(true);
+  });
+
+  it("other hosts never fail closed on an unreadable call", async () => {
+    const { preToolUse } = await import("../src/hooks.js");
+    expect(preToolUse("claude-code", { cwd: root, ...garbage }, "claude")).toBeUndefined();
+  });
+
+  it("names the right hooked tools per host in the session hint", async () => {
+    const { protocolHint } = await import("../src/hooks.js");
+    expect(protocolHint("claude")).toContain("Edit, Write");
+    expect(protocolHint("gemini")).toContain("write_file and replace");
+    expect(protocolHint("codex")).toContain("apply_patch");
+    expect(protocolHint("claude")).not.toContain("apply_patch");
+  });
+});
+
+describe("one shared live dashboard", () => {
+  it("re-renders on any agent's write once opened, and only then", async () => {
+    const { dashboardPath, writeDashboard } = await import("../src/dashboard.js");
+    store.addNote("claude", { text: "before" });
+    expect(fs.existsSync(dashboardPath(store))).toBe(false); // never opened: no file appears
+    writeDashboard(store);
+    store.addNote("gemini", { text: "written by gemini" });
+    const html = fs.readFileSync(dashboardPath(store), "utf8");
+    expect(html).toContain("written by gemini");
+    expect(html).toContain('data-refresh="5"');
+  });
+
+  it("a second open within a minute does not launch another tab", async () => {
+    const { openDashboardOnce, writeDashboard } = await import("../src/dashboard.js");
+    const opened: string[] = [];
+    const file = writeDashboard(store);
+    expect(openDashboardOnce(store, file, false, (f) => opened.push(f))).toBe(true);
+    expect(openDashboardOnce(store, file, false, (f) => opened.push(f))).toBe(false);
+    expect(openDashboardOnce(store, file, true, (f) => opened.push(f))).toBe(true);
+    expect(opened).toEqual([file, file]);
+  });
+
+  it("every worktree points at the same dashboard file", async () => {
+    const { dashboardPath } = await import("../src/dashboard.js");
+    const other = new Store(root, undefined, path.join(root, "..", "elsewhere"));
+    expect(dashboardPath(other)).toBe(dashboardPath(store));
+  });
+});
+
+describe("antigravity adapter", () => {
+  const call = (agent: string, file: string) => ({
+    workspacePaths: [root],
+    conversationId: "c1",
+    toolCall: { name: "replace_file_content", args: { TargetFile: path.join(root, file) } },
+  });
+
+  it("always answers with a decision: allow when free, deny when locked", async () => {
+    const { preToolUse } = await import("../src/hooks.js");
+    expect(JSON.parse(preToolUse("antigravity", call("antigravity", "src/a.ts"), "antigravity")!)).toEqual({ decision: "allow" });
+    expect(store.locks()[0]).toMatchObject({ path: "src/a.ts", agent: "antigravity", auto: true });
+    const out = JSON.parse(preToolUse("claude-code", call("claude", "src/a.ts"), "antigravity")!);
+    expect(out.decision).toBe("deny");
+    expect(out.reason).toContain("antigravity");
+    setConfig({ lock_mode: "ask" });
+    expect(JSON.parse(preToolUse("claude-code", call("claude", "src/a.ts"), "antigravity")!).decision).toBe("ask");
+  });
+
+  it("allows everything in projects without shift", async () => {
+    const { preToolUse } = await import("../src/hooks.js");
+    const bare = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shift-agy-")));
+    const out = preToolUse("antigravity", { workspacePaths: [bare], toolCall: { name: "write_to_file", args: { TargetFile: path.join(bare, "x") } } }, "antigravity");
+    expect(JSON.parse(out!)).toEqual({ decision: "allow" });
+  });
+
+  it("injects session context as a system step", async () => {
+    const { sessionStart } = await import("../src/hooks.js");
+    const out = JSON.parse(sessionStart("antigravity", { workspacePaths: [root] }, "antigravity")!);
+    expect(out.injectSteps[0].systemMessage.systemMessage).toContain("write_to_file");
+  });
+
+  it("prints a hooks.json block keyed by hook name with absolute node", async () => {
+    const { hooksConfig } = await import("../src/hooksconfig.js");
+    const cfg = JSON.parse(hooksConfig("antigravity", "/opt/shift/dist/shiftctl.mjs"));
+    expect(cfg.shift.PreToolUse[0].matcher).toContain("write_to_file");
+    expect(cfg.shift.SessionStart[0].command).toContain(process.execPath);
+  });
+
+  it("maps antigravity client names", async () => {
+    const { normalizeAgent } = await import("../src/identity.js");
+    expect(normalizeAgent("antigravity-cli")).toBe("antigravity");
+  });
+});
+
+describe("MCP roots fallback", () => {
+  it("uses the client's workspace root when started outside a project", async () => {
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { ListRootsRequestSchema } = await import("@modelcontextprotocol/sdk/types.js");
+    const { createServer } = await import("../src/mcp.js");
+    const nowhere = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shift-nowhere-")));
+    const server = createServer(new Store(nowhere), "gemini-app", { rootsFallback: true });
+    const client = new Client({ name: "desktop-app", version: "1" }, { capabilities: { roots: {} } });
+    client.setRequestHandler(ListRootsRequestSchema, async () => ({ roots: [{ uri: `file://${root}`, name: "app" }] }));
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const r = await client.callTool({ name: "shift_status", arguments: {} });
+    expect((r.content as Array<{ text: string }>)[0].text).toContain(`root ${root}`);
+    await client.close();
   });
 });

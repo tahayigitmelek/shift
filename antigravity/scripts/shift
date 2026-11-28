@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs shiftctl with whatever node is installed, even when the host app does not inherit the
+# shell PATH (nvm, Homebrew, Volta, fnm).
+DIR="$(cd "$(dirname "$0")" && pwd)"
+NODE="$(command -v node 2>/dev/null)"
+if [ -z "$NODE" ]; then
+  NODE="$(ls -d "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V | tail -n 1)"
+fi
+for n in /opt/homebrew/bin/node /usr/local/bin/node "$HOME/.volta/bin/node" "$HOME/.local/share/fnm/aliases/default/bin/node" /usr/bin/node; do
+  [ -n "$NODE" ] && break
+  [ -x "$n" ] && NODE="$n"
+done
+if [ -z "$NODE" ]; then
+  echo "shift: node not found; install Node.js 18+" >&2
+  exit 127
+fi
+exec "$NODE" "$DIR/shiftctl.mjs" "$@"

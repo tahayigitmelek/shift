@@ -1,14 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
-import { type HookFormat, preToolUse, sessionEnd, sessionStart, stop } from "./hooks.js";
-import { hooksConfig } from "./hooksconfig.js";
+import { ANTIGRAVITY_ALLOW, codexFailsClosed, codexPreToolDeny, type HookFormat, preToolUse, sessionEnd, sessionStart, stop } from "./hooks.js";
+import { hooksConfig, hooksConfigHint } from "./hooksconfig.js";
 import { agentStats, renderStats } from "./stats.js";
 import { resolveAgent } from "./identity.js";
 import { runMcp } from "./mcp.js";
 import { appendSnippet, SNIPPET } from "./snippet.js";
 import { openStore } from "./store.js";
-import { openFile, writeDashboard } from "./dashboard.js";
+import { openDashboardOnce, openFile, writeDashboard } from "./dashboard.js";
 import { renderNote } from "./render.js";
 import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./worktree.js";
 import { statusText } from "./summary.js";
@@ -34,7 +34,7 @@ Usage:
   shiftctl verify ID [--yes] [--record] [--agent NAME]
                                         run the claim commands of a handover (asks first unless --yes);
                                         --record writes the result as a review by NAME (default human)
-  shiftctl hooks-config gemini|codex     print the hooks block to paste into that agent's config
+  shiftctl hooks-config gemini|codex|antigravity   print the hooks block for that agent's config
   shiftctl hook session-start --agent NAME [--format claude|gemini|codex]
   shiftctl hook pre-tool-use --agent NAME [--format claude|gemini|codex]
   shiftctl hook session-end --agent NAME
@@ -124,9 +124,13 @@ async function main(argv: string[]): Promise<number> {
       const wi = rest.indexOf("--watch");
       const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
       const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || undefined });
+      // --watch also re-renders on a timer, so time-based state (presence, lock expiry) stays fresh
       const out = render();
       console.log(ok(`dashboard ${c.bold(out)}`));
-      if (rest.includes("--open")) openFile(out);
+      if (rest.includes("--open")) {
+        if (flag(rest, "--out")) openFile(out);
+        else if (!openDashboardOnce(store, out, rest.includes("--force"))) console.log(info("already opened in the last minute; same live page (use --force for a new tab)"));
+      }
       if (!watch) return 0;
       console.log(`${c.lime("■")} ${c.lime(`live · every ${watch}s`)} ${c.dim("· Ctrl+C to stop")}`);
       setInterval(() => {
@@ -155,7 +159,10 @@ async function main(argv: string[]): Promise<number> {
     }
     case "hooks-config": {
       const host = rest.find((a) => !a.startsWith("--"));
-      if (host !== "gemini" && host !== "codex") throw new Error("usage: shiftctl hooks-config gemini|codex [--bin PATH]");
+      if (host !== "gemini" && host !== "codex" && host !== "antigravity")
+        throw new Error("usage: shiftctl hooks-config gemini|codex|antigravity [--bin PATH]");
+      // JSON on stdout (pipe it into a file), the how-to on stderr
+      console.error(info(hooksConfigHint(host)));
       console.log(hooksConfig(host, flag(rest, "--bin") ?? process.argv[1]));
       return 0;
     }
@@ -167,10 +174,10 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case "hook": {
       const agent = flag(rest, "--agent");
-      // hooks must never break the host agent: swallow errors, exit 0
+      const fmt = (flag(rest, "--format") ?? "claude") as HookFormat;
+      // Keep hooks non-fatal to the host; Codex edit-lock failures are denied below.
       try {
-        const fmt = (flag(rest, "--format") ?? "claude") as HookFormat;
-        if (!["claude", "gemini", "codex"].includes(fmt)) throw new Error(`unknown --format "${fmt}"`);
+        if (!["claude", "gemini", "codex", "antigravity"].includes(fmt)) throw new Error(`unknown --format "${fmt}"`);
         const out =
           rest[0] === "session-start"
             ? sessionStart(agent, undefined, fmt)
@@ -183,7 +190,14 @@ async function main(argv: string[]): Promise<number> {
                   : undefined;
         if (out) process.stdout.write(out);
       } catch (err) {
-        process.stderr.write(`shift hook error: ${(err as Error).message}\n`);
+        const message = (err as Error).message;
+        // Codex hooks run in the session cwd; fail closed only where shift enforces locks
+        if (fmt === "codex" && rest[0] === "pre-tool-use" && codexFailsClosed(process.cwd())) {
+          process.stdout.write(codexPreToolDeny(`shift lock check failed; edit blocked: ${message}`));
+        } else if (fmt === "antigravity" && rest[0] === "pre-tool-use") {
+          process.stdout.write(ANTIGRAVITY_ALLOW); // a decision is required; fail open like Claude and Gemini
+        }
+        process.stderr.write(`shift hook error: ${message}\n`);
       }
       return 0;
     }
