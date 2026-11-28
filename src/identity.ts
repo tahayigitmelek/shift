@@ -78,6 +78,25 @@ export function detectInstance(env: NodeJS.ProcessEnv = process.env): string | u
   return undefined;
 }
 
+/** OS PID of the detected host when `actor` came from `detectInstance` (never from `SHIFT_INSTANCE`). */
+export function detectedHostPid(actor: string, env: NodeJS.ProcessEnv = process.env): number | undefined {
+  if (env.SHIFT_INSTANCE !== undefined) return undefined;
+  const inst = instanceOf(actor);
+  if (!inst || !cachedInstance || inst !== cachedInstance || !/^\d+$/.test(inst)) return undefined;
+  return Number(inst);
+}
+
+/** Whether a local OS process is still running. */
+export function isPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
 /** Actor id used for locks and presence: "claude#1471", or just "claude" without an instance. */
 export function resolveActor(name?: string, env: NodeJS.ProcessEnv = process.env): string {
   const agent = resolveAgent(name, env);

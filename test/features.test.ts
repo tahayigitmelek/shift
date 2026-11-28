@@ -556,3 +556,28 @@ describe("labels with untagged records", () => {
     expect(actorLabels(["claude#1", "claude#2", "claude"]).get("claude#2")).toBe("claude #2");
   });
 });
+
+describe("default-all handovers and session liveness", () => {
+  it("defaults handover target to all so any other agent sees and can verify it", () => {
+    const h = store.createHandover("antigravity#1001", { goal: "g", done: [{ text: "x" }] });
+    expect(h.to).toBe("all");
+    expect(store.pendingFor("codex").map((x) => x.id)).toEqual([h.id]);
+    expect(store.pendingFor("claude").map((x) => x.id)).toEqual([h.id]);
+  });
+
+  it("ended or dead-PID sessions drop out of activeAgents, release auto locks, and render data-dead on the dashboard", async () => {
+    const { renderDashboard } = await import("../src/dashboard.js");
+    const now = new Date().toISOString();
+    store.setPresence("antigravity#1001", { last_seen: now, host_pid: 999_999 });
+    store.setPresence("antigravity#1002", { last_seen: now, host_pid: process.pid });
+    store.setPresence("claude#1003", { last_seen: now });
+    store.endSession("claude#1003");
+    store.claim("antigravity#1001", ["src/dead.ts"], "editing (auto)", 30, { auto: true });
+
+    expect(store.activeAgents().map((a) => a.agent)).toEqual(["antigravity#1002"]);
+    expect(store.locks()).toEqual([]);
+
+    const html = renderDashboard(store);
+    expect(html).toContain('data-dead="1"');
+  });
+});

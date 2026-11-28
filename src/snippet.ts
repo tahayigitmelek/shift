@@ -12,12 +12,12 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
    that have a command, verify the rest yourself (run the tests, read the diff), and record it all with
    \`shift_review\`. Do not trust claims unchecked.
 3. **Parallel work:** \`shift_claim\` files/directories before editing them; never edit paths another
-   agent has claimed (check with \`shift_check\`). \`shift_handover_create\` releases your locks.
+   agent has claimed (check with \`shift_check\`). Use \`shift_release\` between steps; \`shift_handover_create\` releases your locks at handover.
 4. **Tasks:** find work with \`shift_task_list\` (scope \`ready\`) and \`shift_task_take\`; split big work
    with \`shift_task_add\`; keep status current with \`shift_task_update\` (done / blocked + note / todo).
 5. **Decisions and hazards:** \`shift_note\` with kind \`decision\` or \`warning\`. Ask another agent with
    kind \`question\` and \`to\`.
-6. **Before you stop:** \`shift_handover_create\` (list the task ids in \`tasks\`). One claim per finished item, each with evidence
+6. **Before you stop (or hand off to another agent):** \`shift_handover_create\` (one consolidated handover at the end of a session, not after every small step; default \`to: "all"\`; list the task ids in \`tasks\`). One claim per finished item, each with evidence
    (test command + result, commit, file:line) and, when a plain shell command proves it, a \`cmd\`.
    Include what is not done, next steps and risks.
 7. **Housekeeping:** when \`shift_status\` says old items can be folded, run \`shift_compact\`, write the

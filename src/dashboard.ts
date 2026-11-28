@@ -5,7 +5,7 @@ import { writeAtomic } from "./fsutil.js";
 import { actorLabels, agentOf } from "./identity.js";
 import { icon, type IconName, MARK, pixelSvg, wordmark } from "./pixel.js";
 import { agentStats } from "./stats.js";
-import type { Store } from "./store.js";
+import { Store } from "./store.js";
 import { listTasks, unmetDeps } from "./tasks.js";
 import type { Handover, Review, Task, TaskStatus } from "./types.js";
 
@@ -321,13 +321,13 @@ const SCRIPT = `
   function freshness() {
     var now = Date.now(), count = 0;
     document.querySelectorAll(".who-list [data-seen]").forEach(function (el) {
-      var on = now - Date.parse(el.dataset.seen) < activeMs;
+      var on = !el.dataset.dead && now - Date.parse(el.dataset.seen) < activeMs;
       el.hidden = !on; if (on) count++;
     });
     var card = document.getElementById("active-card");
     if (card) { card.querySelector(".num").textContent = count; card.classList.toggle("active", count > 0); }
     document.querySelectorAll("tr[data-seen]").forEach(function (tr) {
-      var on = now - Date.parse(tr.dataset.seen) < activeMs;
+      var on = !tr.dataset.dead && now - Date.parse(tr.dataset.seen) < activeMs;
       tr.querySelector(".sq").classList.toggle("on", on);
       var t = tr.querySelector(".st .tag");
       if (t) { t.className = "tag " + (on ? "active" : "idle"); t.textContent = on ? "active" : "idle"; }
@@ -426,10 +426,12 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
   const labels = actorLabels([...Object.keys(presence), ...locks.map((l) => l.agent)]);
   const label = (a: string) => labels.get(a) ?? agentOf(a);
   const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));
+  const isDead = (a: string) => Boolean(presence[a] && !Store.isSessionLive(presence[a]));
   const activeNames = `<div class="who-list">${seenAgents
     .map(([agent, p]) => {
       const on = active.some((a) => a.agent === agent);
-      return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(label(agent))}</span>`;
+      const dead = isDead(agent);
+      return `<span data-seen="${esc(p.last_seen)}"${dead ? ' data-dead="1"' : ""}${on ? "" : " hidden"}><span class="sq on"></span>${esc(label(agent))}</span>`;
     })
     .join("")}</div>`;
 
@@ -446,7 +448,7 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
     .map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`)
     .join("");
 
-  const filters = ["all", "open", "acked", "disputed", "partial", "verified", "superseded"]
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified"]
     .map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`)
     .join("");
 
@@ -466,7 +468,8 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
       const on = active.some((a) => a.agent === s.actor);
       const rate = s.dispute_rate === undefined ? "–" : Math.round(s.dispute_rate * 100) + "%";
       const seen = presence[s.actor]?.last_seen;
-      return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(label(s.actor))}</td><td class="st">${
+      const dead = seen ? isDead(s.actor) : false;
+      return `<tr${seen ? ` data-seen="${esc(seen)}"${dead ? ' data-dead="1"' : ""}` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(label(s.actor))}</td><td class="st">${
         on ? tag("active", "active") : tag("idle", "idle")
       }</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
     })

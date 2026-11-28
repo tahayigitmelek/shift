@@ -14655,6 +14655,21 @@ function detectInstance(env = process.env) {
   }
   return void 0;
 }
+function detectedHostPid(actor, env = process.env) {
+  if (env.SHIFT_INSTANCE !== void 0) return void 0;
+  const inst = instanceOf(actor);
+  if (!inst || !cachedInstance || inst !== cachedInstance || !/^\d+$/.test(inst)) return void 0;
+  return Number(inst);
+}
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code !== "ESRCH";
+  }
+}
 function resolveActor(name, env = process.env) {
   const agent = resolveAgent(name, env);
   const inst = detectInstance(env);
@@ -15462,13 +15477,13 @@ var SCRIPT = `
   function freshness() {
     var now = Date.now(), count = 0;
     document.querySelectorAll(".who-list [data-seen]").forEach(function (el) {
-      var on = now - Date.parse(el.dataset.seen) < activeMs;
+      var on = !el.dataset.dead && now - Date.parse(el.dataset.seen) < activeMs;
       el.hidden = !on; if (on) count++;
     });
     var card = document.getElementById("active-card");
     if (card) { card.querySelector(".num").textContent = count; card.classList.toggle("active", count > 0); }
     document.querySelectorAll("tr[data-seen]").forEach(function (tr) {
-      var on = now - Date.parse(tr.dataset.seen) < activeMs;
+      var on = !tr.dataset.dead && now - Date.parse(tr.dataset.seen) < activeMs;
       tr.querySelector(".sq").classList.toggle("on", on);
       var t = tr.querySelector(".st .tag");
       if (t) { t.className = "tag " + (on ? "active" : "idle"); t.textContent = on ? "active" : "idle"; }
@@ -15562,9 +15577,11 @@ function renderDashboard(store, opts = {}) {
   const labels = actorLabels([...Object.keys(presence), ...locks.map((l) => l.agent)]);
   const label = (a) => labels.get(a) ?? agentOf(a);
   const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));
+  const isDead = (a) => Boolean(presence[a] && !Store.isSessionLive(presence[a]));
   const activeNames = `<div class="who-list">${seenAgents.map(([agent, p]) => {
     const on = active.some((a) => a.agent === agent);
-    return `<span data-seen="${esc(p.last_seen)}"${on ? "" : " hidden"}><span class="sq on"></span>${esc(label(agent))}</span>`;
+    const dead = isDead(agent);
+    return `<span data-seen="${esc(p.last_seen)}"${dead ? ' data-dead="1"' : ""}${on ? "" : " hidden"}><span class="sq on"></span>${esc(label(agent))}</span>`;
   }).join("")}</div>`;
   const settings = [
     ["lock_mode", cfg.lock_mode],
@@ -15574,7 +15591,7 @@ function renderDashboard(store, opts = {}) {
     ["auto_handover", cfg.auto_handover],
     ["worktree_dir", cfg.worktree_dir]
   ].map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`).join("");
-  const filters = ["all", "open", "acked", "disputed", "partial", "verified", "superseded"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
+  const filters = ["all", "open", "acked", "disputed", "partial", "verified"].map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`).join("");
   const statsOf = new Map(stats.map((s) => [s.agent, s]));
   const sessionAgents = new Set(Object.keys(presence).map(agentOf));
   const rows = [
@@ -15588,7 +15605,8 @@ function renderDashboard(store, opts = {}) {
     const on = active.some((a) => a.agent === s.actor);
     const rate = s.dispute_rate === void 0 ? "\u2013" : Math.round(s.dispute_rate * 100) + "%";
     const seen = presence[s.actor]?.last_seen;
-    return `<tr${seen ? ` data-seen="${esc(seen)}"` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(label(s.actor))}</td><td class="st">${on ? tag("active", "active") : tag("idle", "idle")}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
+    const dead = seen ? isDead(s.actor) : false;
+    return `<tr${seen ? ` data-seen="${esc(seen)}"${dead ? ' data-dead="1"' : ""}` : ""}><td><span class="sq ${on ? "on" : ""}"></span>${esc(label(s.actor))}</td><td class="st">${on ? tag("active", "active") : tag("idle", "idle")}</td><td class="n">${s.handovers}</td><td class="n">${s.disputed}</td><td class="n">${rate}</td><td class="seen ${on ? "on" : "dim"}">${time(seen)}</td></tr>`;
   }).join("")}</table></div>`;
   const locksTable = `<div class="tablebox scroll" data-scroll="locks"><table><tr><th>path</th><th>agent</th><th>reason</th><th>until</th></tr>${locks.map(
     (l) => `<tr><td><code>${esc(l.path)}</code></td><td>${esc(label(l.agent))}${l.auto ? ` <span class="dim">auto</span>` : ""}</td><td>${esc(
@@ -15864,11 +15882,13 @@ var Store = class _Store {
       const prev = this.listHandovers().filter((h3) => h3.git?.head && h3.git.branch === branch).at(-1);
       const git2 = gitInfo(this.work, prev?.git?.head);
       const files = [.../* @__PURE__ */ new Set([...input2.files ?? [], ...git2?.files ?? []])].sort();
+      const rawTo = input2.to?.trim();
+      const to = !rawTo || rawTo === "any" ? "all" : rawTo;
       const h2 = {
         id: newId("ho", this.clock()),
         from: agentOf(agent),
         ...instanceOf(agent) ? { from_instance: instanceOf(agent) } : {},
-        to: input2.to?.trim() || "any",
+        to,
         status: "open",
         created: this.now(),
         goal: input2.goal,
@@ -15885,11 +15905,10 @@ var Store = class _Store {
       };
       this.writeHandover(h2);
       for (const old of this.listHandovers({ status: ["open"] })) {
-        if (old.id === h2.id || !sameActor(old.from, old.from_instance, agent)) continue;
-        if (old.from_instance !== h2.from_instance || old.to !== h2.to || (old.git?.branch ?? "") !== (h2.git?.branch ?? "")) continue;
-        old.status = "superseded";
-        old.superseded_by = h2.id;
-        this.writeHandover(old);
+        if (old.id === h2.id || !old.auto || !sameActor(old.from, old.from_instance, agent)) continue;
+        if (old.from_instance !== h2.from_instance || (old.git?.branch ?? "") !== (h2.git?.branch ?? "")) continue;
+        if (h2.auto && old.to !== h2.to) continue;
+        fs3.rmSync(this.p("handovers", `${old.id}.md`), { force: true });
       }
       this.log(agent, "handover.create", `\u2192 ${h2.to}: ${h2.goal.split("\n")[0]}`, h2.id);
       return h2;
@@ -15899,7 +15918,7 @@ var Store = class _Store {
   }
   listHandovers(filter = {}) {
     return this.readAll("handovers").filter(
-      (h) => (!filter.status || filter.status.includes(h.status)) && (!filter.for || !sameActor(h.from, h.from_instance, filter.for) && (h.to === "any" || h.to === agentOf(filter.for)))
+      (h) => (!filter.status || filter.status.includes(h.status)) && (!filter.for || !sameActor(h.from, h.from_instance, filter.for) && (h.to === "all" || h.to === "any" || h.to === agentOf(filter.for)))
     );
   }
   getHandover(id) {
@@ -16066,15 +16085,36 @@ var Store = class _Store {
   touch(agent, throttleMs = 3e4) {
     if (!this.initialized || agent === "unknown") return;
     const now = this.clock().getTime();
-    const seen = this.presence()[agent]?.last_seen;
-    if (seen && now - Date.parse(seen) < throttleMs) return;
+    const prev = this.presence()[agent];
+    if (prev?.last_seen && !prev.ended_at && now - Date.parse(prev.last_seen) < throttleMs) return;
+    const hostPid = detectedHostPid(agent);
     withMutex(this.dir, () => {
       const all = this.presence();
-      all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
+      const next = { ...all[agent], last_seen: new Date(now).toISOString(), ...hostPid ? { host_pid: hostPid } : {} };
+      delete next.ended_at;
+      all[agent] = next;
       if (instanceOf(agent)) delete all[agentOf(agent)];
       writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
     });
     refreshDashboardIfOpen(this);
+  }
+  /** Mark a session as ended so it stops appearing active immediately. */
+  endSession(agent) {
+    if (!this.initialized || agent === "unknown") return;
+    withMutex(this.dir, () => {
+      const all = this.presence();
+      if (!all[agent]) return;
+      all[agent] = { ...all[agent], ended_at: this.now() };
+      writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
+    });
+    refreshDashboardIfOpen(this);
+  }
+  /** Whether a presence entry represents a live session (not ended and host PID still running). */
+  static isSessionLive(p) {
+    if (!p) return false;
+    if (p.ended_at) return false;
+    if (p.host_pid && !isPidAlive(p.host_pid)) return false;
+    return true;
   }
   /** Merge fields into this actor's presence record (prompt, checked fingerprint). */
   setPresence(agent, patch) {
@@ -16101,10 +16141,10 @@ var Store = class _Store {
     const tagged = new Set(Object.keys(all).filter((k) => instanceOf(k)).map(agentOf));
     return Object.fromEntries(Object.entries(all).filter(([k]) => instanceOf(k) || !tagged.has(k)));
   }
-  /** Agents seen within `presence_active_minutes`, most recent first. */
+  /** Agents seen within `presence_active_minutes` whose session is still live, most recent first. */
   activeAgents() {
     const cutoff = this.clock().getTime() - this.config().presence_active_minutes * 6e4;
-    return Object.entries(this.sessions()).filter(([, p]) => Date.parse(p.last_seen) >= cutoff).map(([agent, p]) => ({ agent, last_seen: p.last_seen })).sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+    return Object.entries(this.sessions()).filter(([, p]) => _Store.isSessionLive(p) && Date.parse(p.last_seen) >= cutoff).map(([agent, p]) => ({ agent, last_seen: p.last_seen })).sort((a, b) => b.last_seen.localeCompare(a.last_seen));
   }
   // ---------- locks ----------
   normPath(p) {
@@ -16113,15 +16153,17 @@ var Store = class _Store {
     if (rel.startsWith("..")) throw new Error(`shift: path "${p}" is outside the project`);
     return rel.replace(/\/+$/, "") || ".";
   }
-  /** Live locks: unexpired, minus auto locks of agents that have gone silent (see presence_stale_minutes). */
+  /** Live locks: unexpired, minus auto locks of agents that have gone silent or exited. */
   readLocks() {
     const raw = readIfExists(this.p("locks.json"));
     const now = this.clock().getTime();
     const presence = this.presence();
     const staleMs = this.config().presence_stale_minutes * 6e4;
     const gone = (agent) => {
-      const seen = presence[agent]?.last_seen;
-      return seen !== void 0 && now - Date.parse(seen) > staleMs;
+      const p = presence[agent];
+      if (!p) return false;
+      if (!_Store.isSessionLive(p)) return true;
+      return now - Date.parse(p.last_seen) > staleMs;
     };
     return (raw ? JSON.parse(raw) : []).filter((l) => Date.parse(l.expires) > now && !(l.auto && gone(l.agent)));
   }
@@ -16272,7 +16314,7 @@ var HOOKED_EDIT_TOOLS = {
   codex: "apply_patch"
 };
 function protocolHint(format) {
-  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). When you finish a piece of work, write shift_handover_create yourself, without waiting to be asked: checkable claims with evidence, and say so if you deleted files. If the project changed and nobody handed over, shift asks you at the end of the turn (or records a draft itself). Record decisions with shift_note kind=decision.`;
+  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). Only write shift_handover_create when you finish your session or hand work off to another agent (not after every small step; use shift_release to release locks between steps). Include checkable claims with evidence, and say so if you deleted files. If the project changed and nobody handed over at session end, shift asks you (or records a draft itself). Record decisions with shift_note kind=decision.`;
 }
 function sessionStart(agentName, rawInput = readStdin(), format = "claude") {
   const input2 = normalize(rawInput);
@@ -16358,6 +16400,7 @@ function sessionEnd(agentName, rawInput = readStdin()) {
     }
   } finally {
     store.release(actor, void 0, { autoOnly: true });
+    store.endSession(actor);
   }
   return void 0;
 }
@@ -45954,12 +45997,12 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
    that have a command, verify the rest yourself (run the tests, read the diff), and record it all with
    \`shift_review\`. Do not trust claims unchecked.
 3. **Parallel work:** \`shift_claim\` files/directories before editing them; never edit paths another
-   agent has claimed (check with \`shift_check\`). \`shift_handover_create\` releases your locks.
+   agent has claimed (check with \`shift_check\`). Use \`shift_release\` between steps; \`shift_handover_create\` releases your locks at handover.
 4. **Tasks:** find work with \`shift_task_list\` (scope \`ready\`) and \`shift_task_take\`; split big work
    with \`shift_task_add\`; keep status current with \`shift_task_update\` (done / blocked + note / todo).
 5. **Decisions and hazards:** \`shift_note\` with kind \`decision\` or \`warning\`. Ask another agent with
    kind \`question\` and \`to\`.
-6. **Before you stop:** \`shift_handover_create\` (list the task ids in \`tasks\`). One claim per finished item, each with evidence
+6. **Before you stop (or hand off to another agent):** \`shift_handover_create\` (one consolidated handover at the end of a session, not after every small step; default \`to: "all"\`; list the task ids in \`tasks\`). One claim per finished item, each with evidence
    (test command + result, commit, file:line) and, when a plain shell command proves it, a \`cmd\`.
    Include what is not done, next steps and risks.
 7. **Housekeeping:** when \`shift_status\` says old items can be folded, run \`shift_compact\`, write the
@@ -45983,7 +46026,7 @@ function instructionFiles(root, files) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.4.1" : "dev";
+var VERSION = true ? "0.4.2" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -46079,7 +46122,7 @@ function createServer(initialStore, agentOverride, opts = {}) {
     {
       description: "Hand your work over to another agent (or to 'any'). List what you did as separate, checkable claims with evidence (test command, commit, file:line). Give a claim a `cmd` when a shell command proves it (exit 0 = true), so the receiver can run shift_verify. Git branch, HEAD and changed files are attached automatically, and your locks are released unless keep_locks. Call this before you stop working on a task.",
       inputSchema: {
-        to: external_exports.string().optional().describe("Target agent id (claude, codex, gemini, cursor, ...) or 'any'. Default 'any'."),
+        to: external_exports.string().optional().describe("Target agent id (claude, codex, gemini, cursor, ...) or 'all'. Default 'all'."),
         goal: external_exports.string().describe("What the overall task is."),
         done: external_exports.array(
           external_exports.object({

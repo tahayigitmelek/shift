@@ -66,15 +66,17 @@ describe("automatic handovers at turn end", () => {
     expect(store.listHandovers()[0].goal).toBe("Auto-recorded: add x");
   });
 
-  it("a newer handover from the same session supersedes its unclaimed draft", () => {
+  it("a newer handover from the same session replaces its unclaimed draft", () => {
     setConfig({ handover_interval_minutes: 0 });
     fs.writeFileSync(path.join(root, "a.txt"), "a");
     turnEnd("codex", { cwd: root }, "codex");
+    const first = store.listHandovers()[0];
     fs.writeFileSync(path.join(root, "b.txt"), "b");
     turnEnd("codex", { cwd: root }, "codex");
-    const [first, second] = store.listHandovers();
-    expect(first).toMatchObject({ status: "superseded", superseded_by: second.id });
-    expect(store.pendingFor("claude").map((h) => h.id)).toEqual([second.id]);
+    const all = store.listHandovers();
+    expect(all).toHaveLength(1);
+    expect(all[0].id).not.toBe(first.id);
+    expect(store.pendingFor("claude").map((h) => h.id)).toEqual([all[0].id]);
   });
 
   it("respects handover_interval_minutes, and session end records what is left", () => {

@@ -3,7 +3,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { newId, readIfExists, withMutex, writeAtomic } from "./fsutil.js";
 import { gitBranch, gitInfo, gitMainWorktree, gitToplevel } from "./git.js";
-import { agentOf, instanceOf, sameActor } from "./identity.js";
+import { agentOf, detectedHostPid, instanceOf, isPidAlive, sameActor } from "./identity.js";
 import { refreshDashboardIfOpen } from "./dashboard.js";
 import { notificationFor, sendNotification } from "./notify.js";
 import { fromDoc, renderHandover, renderNote, renderReview, toDoc } from "./render.js";
@@ -197,11 +197,13 @@ export class Store {
       const prev = this.listHandovers().filter((h) => h.git?.head && h.git.branch === branch).at(-1);
       const git = gitInfo(this.work, prev?.git?.head);
       const files = [...new Set([...(input.files ?? []), ...(git?.files ?? [])])].sort();
+      const rawTo = input.to?.trim();
+      const to = !rawTo || rawTo === "any" ? "all" : rawTo;
       const h: Handover = {
         id: newId("ho", this.clock()),
         from: agentOf(agent),
         ...(instanceOf(agent) ? { from_instance: instanceOf(agent) } : {}),
-        to: input.to?.trim() || "any",
+        to,
         status: "open",
         created: this.now(),
         goal: input.goal,
@@ -217,14 +219,13 @@ export class Store {
         ...(input.auto ? { auto: true } : {}),
       };
       this.writeHandover(h);
-      // one live handover per session: an unclaimed earlier one from the same session on the same
-      // branch is replaced, so the pending list does not fill up with stale snapshots
+      // an unclaimed auto-recorded draft from the same session on the same branch is replaced and
+      // removed when a newer handover arrives so stale drafts do not pile up
       for (const old of this.listHandovers({ status: ["open"] })) {
-        if (old.id === h.id || !sameActor(old.from, old.from_instance, agent)) continue;
-        if (old.from_instance !== h.from_instance || old.to !== h.to || (old.git?.branch ?? "") !== (h.git?.branch ?? "")) continue;
-        old.status = "superseded";
-        old.superseded_by = h.id;
-        this.writeHandover(old);
+        if (old.id === h.id || !old.auto || !sameActor(old.from, old.from_instance, agent)) continue;
+        if (old.from_instance !== h.from_instance || (old.git?.branch ?? "") !== (h.git?.branch ?? "")) continue;
+        if (h.auto && old.to !== h.to) continue;
+        fs.rmSync(this.p("handovers", `${old.id}.md`), { force: true });
       }
       this.log(agent, "handover.create", `→ ${h.to}: ${h.goal.split("\n")[0]}`, h.id);
       return h;
@@ -238,7 +239,8 @@ export class Store {
       (h) =>
         (!filter.status || filter.status.includes(h.status)) &&
         (!filter.for ||
-          (!sameActor(h.from, h.from_instance, filter.for) && (h.to === "any" || h.to === agentOf(filter.for)))),
+          (!sameActor(h.from, h.from_instance, filter.for) &&
+            (h.to === "all" || h.to === "any" || h.to === agentOf(filter.for)))),
     );
   }
 
@@ -430,11 +432,14 @@ export class Store {
   touch(agent: string, throttleMs = 30_000): void {
     if (!this.initialized || agent === "unknown") return;
     const now = this.clock().getTime();
-    const seen = this.presence()[agent]?.last_seen;
-    if (seen && now - Date.parse(seen) < throttleMs) return;
+    const prev = this.presence()[agent];
+    if (prev?.last_seen && !prev.ended_at && now - Date.parse(prev.last_seen) < throttleMs) return;
+    const hostPid = detectedHostPid(agent);
     withMutex(this.dir, () => {
       const all = this.presence();
-      all[agent] = { ...all[agent], last_seen: new Date(now).toISOString() };
+      const next: Presence = { ...all[agent], last_seen: new Date(now).toISOString(), ...(hostPid ? { host_pid: hostPid } : {}) };
+      delete next.ended_at;
+      all[agent] = next;
       // a session-tagged heartbeat retires the untagged record older versions wrote for this agent;
       // otherwise one session would show up as "claude #1" and "claude #2"
       if (instanceOf(agent)) delete all[agentOf(agent)];
@@ -442,6 +447,26 @@ export class Store {
     });
     // a heartbeat changes who is active: keep the shared dashboard in step (throttled with the write)
     refreshDashboardIfOpen(this);
+  }
+
+  /** Mark a session as ended so it stops appearing active immediately. */
+  endSession(agent: string): void {
+    if (!this.initialized || agent === "unknown") return;
+    withMutex(this.dir, () => {
+      const all = this.presence();
+      if (!all[agent]) return;
+      all[agent] = { ...all[agent], ended_at: this.now() };
+      writeAtomic(this.p("presence.json"), JSON.stringify(all, null, 2));
+    });
+    refreshDashboardIfOpen(this);
+  }
+
+  /** Whether a presence entry represents a live session (not ended and host PID still running). */
+  static isSessionLive(p: Presence | undefined): boolean {
+    if (!p) return false;
+    if (p.ended_at) return false;
+    if (p.host_pid && !isPidAlive(p.host_pid)) return false;
+    return true;
   }
 
   /** Merge fields into this actor's presence record (prompt, checked fingerprint). */
@@ -472,11 +497,11 @@ export class Store {
     return Object.fromEntries(Object.entries(all).filter(([k]) => instanceOf(k) || !tagged.has(k)));
   }
 
-  /** Agents seen within `presence_active_minutes`, most recent first. */
+  /** Agents seen within `presence_active_minutes` whose session is still live, most recent first. */
   activeAgents(): Array<{ agent: string; last_seen: string }> {
     const cutoff = this.clock().getTime() - this.config().presence_active_minutes * 60_000;
     return Object.entries(this.sessions())
-      .filter(([, p]) => Date.parse(p.last_seen) >= cutoff)
+      .filter(([, p]) => Store.isSessionLive(p) && Date.parse(p.last_seen) >= cutoff)
       .map(([agent, p]) => ({ agent, last_seen: p.last_seen }))
       .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
   }
@@ -490,15 +515,17 @@ export class Store {
     return rel.replace(/\/+$/, "") || ".";
   }
 
-  /** Live locks: unexpired, minus auto locks of agents that have gone silent (see presence_stale_minutes). */
+  /** Live locks: unexpired, minus auto locks of agents that have gone silent or exited. */
   private readLocks(): Lock[] {
     const raw = readIfExists(this.p("locks.json"));
     const now = this.clock().getTime();
     const presence = this.presence();
     const staleMs = this.config().presence_stale_minutes * 60_000;
     const gone = (agent: string) => {
-      const seen = presence[agent]?.last_seen;
-      return seen !== undefined && now - Date.parse(seen) > staleMs;
+      const p = presence[agent];
+      if (!p) return false;
+      if (!Store.isSessionLive(p)) return true;
+      return now - Date.parse(p.last_seen) > staleMs;
     };
     return (raw ? (JSON.parse(raw) as Lock[]) : []).filter((l) => Date.parse(l.expires) > now && !(l.auto && gone(l.agent)));
   }

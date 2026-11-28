@@ -43,7 +43,7 @@ describe("handovers", () => {
     fs.writeFileSync(path.join(root, "b.txt"), "b");
     const h = store.createHandover("claude", { goal: "add b", done: [{ text: "wrote b.txt", evidence: "cat b.txt" }] });
     expect(h.status).toBe("open");
-    expect(h.to).toBe("any");
+    expect(h.to).toBe("all");
     expect(h.git?.dirty).toBe(true);
     expect(h.files).toContain("b.txt");
     expect(store.pendingFor("codex").map((x) => x.id)).toEqual([h.id]);

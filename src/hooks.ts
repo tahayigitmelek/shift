@@ -69,8 +69,8 @@ export function protocolHint(format: HookFormat): string {
     "This project uses shift for multi-agent handovers (MCP tools shift_*). " +
     "Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. " +
     `Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). ` +
-    "When you finish a piece of work, write shift_handover_create yourself, without waiting to be asked: checkable claims with evidence, and say so if you deleted files. " +
-    "If the project changed and nobody handed over, shift asks you at the end of the turn (or records a draft itself). " +
+    "Only write shift_handover_create when you finish your session or hand work off to another agent (not after every small step; use shift_release to release locks between steps). Include checkable claims with evidence, and say so if you deleted files. " +
+    "If the project changed and nobody handed over at session end, shift asks you (or records a draft itself). " +
     "Record decisions with shift_note kind=decision."
   );
 }
@@ -189,6 +189,7 @@ export function sessionEnd(agentName: string | undefined, rawInput: HookInput = 
     }
   } finally {
     store.release(actor, undefined, { autoOnly: true });
+    store.endSession(actor);
   }
   return undefined;
 }

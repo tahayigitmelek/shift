@@ -1,6 +1,6 @@
 {
   "name": "shift",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Handovers, claim verification, notes and path locks between multiple AI agents working in one project",
   "license": "MIT",
   "keywords": [

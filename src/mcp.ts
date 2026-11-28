@@ -150,7 +150,7 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
       description:
         "Hand your work over to another agent (or to 'any'). List what you did as separate, checkable claims with evidence (test command, commit, file:line). Give a claim a `cmd` when a shell command proves it (exit 0 = true), so the receiver can run shift_verify. Git branch, HEAD and changed files are attached automatically, and your locks are released unless keep_locks. Call this before you stop working on a task.",
       inputSchema: {
-        to: z.string().optional().describe("Target agent id (claude, codex, gemini, cursor, ...) or 'any'. Default 'any'."),
+        to: z.string().optional().describe("Target agent id (claude, codex, gemini, cursor, ...) or 'all'. Default 'all'."),
         goal: z.string().describe("What the overall task is."),
         done: z
           .array(

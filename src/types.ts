@@ -18,7 +18,7 @@ export interface Handover {
   from: string;
   /** Session of the author (host PID), so another session of the same AI can take it over. */
   from_instance?: string;
-  to: string; // agent id or "any"
+  to: string; // agent id or "all"
   status: HandoverStatus;
   created: string;
   acked_by?: string;
@@ -124,6 +124,10 @@ export interface Task {
 
 export interface Presence {
   last_seen: string;
+  /** OS PID of the host process when detected automatically (omitted for synthetic/env instances). */
+  host_pid?: number;
+  /** ISO timestamp recorded when the session ended cleanly. */
+  ended_at?: string;
   reminded_at?: string;
   /** Last prompt the user gave this session (truncated), used as the goal of auto handovers. */
   last_prompt?: string;
