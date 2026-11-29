@@ -219,13 +219,25 @@ export class Store {
         ...(input.auto ? { auto: true } : {}),
       };
       this.writeHandover(h);
-      // an unclaimed auto-recorded draft from the same session on the same branch is replaced and
-      // removed when a newer handover arrives so stale drafts do not pile up
+      // An unclaimed handover from the same session on the same branch is superseded
+      // (auto-recorded drafts are removed outright; manual handovers become `superseded`,
+      // and at most MAX_SUPERSEDED older superseded handovers are kept on disk).
+      const MAX_SUPERSEDED = 2;
       for (const old of this.listHandovers({ status: ["open"] })) {
-        if (old.id === h.id || !old.auto || !sameActor(old.from, old.from_instance, agent)) continue;
+        if (old.id === h.id || !sameActor(old.from, old.from_instance, agent)) continue;
         if (old.from_instance !== h.from_instance || (old.git?.branch ?? "") !== (h.git?.branch ?? "")) continue;
-        if (h.auto && old.to !== h.to) continue;
-        fs.rmSync(this.p("handovers", `${old.id}.md`), { force: true });
+        if (h.auto && (!old.auto || old.to !== h.to)) continue;
+        if (old.auto) {
+          fs.rmSync(this.p("handovers", `${old.id}.md`), { force: true });
+        } else if (!h.auto && (h.to === "all" || old.to === h.to)) {
+          this.writeHandover({ ...old, status: "superseded", superseded_by: h.id });
+        }
+      }
+      const superseded = this.listHandovers({ status: ["superseded"] });
+      if (superseded.length > MAX_SUPERSEDED) {
+        for (const stale of superseded.slice(0, superseded.length - MAX_SUPERSEDED)) {
+          fs.rmSync(this.p("handovers", `${stale.id}.md`), { force: true });
+        }
       }
       this.log(agent, "handover.create", `→ ${h.to}: ${h.goal.split("\n")[0]}`, h.id);
       return h;

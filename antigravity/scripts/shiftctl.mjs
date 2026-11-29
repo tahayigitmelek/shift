@@ -15904,11 +15904,22 @@ var Store = class _Store {
         ...input2.auto ? { auto: true } : {}
       };
       this.writeHandover(h2);
+      const MAX_SUPERSEDED = 2;
       for (const old of this.listHandovers({ status: ["open"] })) {
-        if (old.id === h2.id || !old.auto || !sameActor(old.from, old.from_instance, agent)) continue;
+        if (old.id === h2.id || !sameActor(old.from, old.from_instance, agent)) continue;
         if (old.from_instance !== h2.from_instance || (old.git?.branch ?? "") !== (h2.git?.branch ?? "")) continue;
-        if (h2.auto && old.to !== h2.to) continue;
-        fs3.rmSync(this.p("handovers", `${old.id}.md`), { force: true });
+        if (h2.auto && (!old.auto || old.to !== h2.to)) continue;
+        if (old.auto) {
+          fs3.rmSync(this.p("handovers", `${old.id}.md`), { force: true });
+        } else if (!h2.auto && (h2.to === "all" || old.to === h2.to)) {
+          this.writeHandover({ ...old, status: "superseded", superseded_by: h2.id });
+        }
+      }
+      const superseded = this.listHandovers({ status: ["superseded"] });
+      if (superseded.length > MAX_SUPERSEDED) {
+        for (const stale of superseded.slice(0, superseded.length - MAX_SUPERSEDED)) {
+          fs3.rmSync(this.p("handovers", `${stale.id}.md`), { force: true });
+        }
       }
       this.log(agent, "handover.create", `\u2192 ${h2.to}: ${h2.goal.split("\n")[0]}`, h2.id);
       return h2;
@@ -46026,7 +46037,7 @@ function instructionFiles(root, files) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.4.2" : "dev";
+var VERSION = true ? "0.4.3" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {

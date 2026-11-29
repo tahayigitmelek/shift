@@ -101,6 +101,18 @@ describe("handovers", () => {
   it("rejects path traversal ids", () => {
     expect(() => store.getHandover("../../etc/passwd")).toThrow(/invalid id/);
   });
+
+  it("supersedes prior open handovers from the same session and caps superseded history", () => {
+    const h1 = store.createHandover("antigravity#1", { goal: "step 1" });
+    const h2 = store.createHandover("antigravity#1", { goal: "step 2" });
+    const h3 = store.createHandover("antigravity#1", { goal: "step 3" });
+    const h4 = store.createHandover("antigravity#1", { goal: "step 4" });
+    expect(store.listHandovers({ status: ["open"] }).map((h) => h.id)).toEqual([h4.id]);
+    const sup = store.listHandovers({ status: ["superseded"] });
+    expect(sup.map((h) => h.id)).toEqual([h2.id, h3.id]);
+    expect(store.getHandover(h3.id).superseded_by).toBe(h4.id);
+    expect(() => store.getHandover(h1.id)).toThrow(/not found/);
+  });
 });
 
 describe("notes and inbox", () => {
