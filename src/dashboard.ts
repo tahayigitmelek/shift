@@ -297,6 +297,7 @@ th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: upper
 
 .hbtn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
 .hbtn:hover { color: var(--lime); border-color: var(--lime); }
+.hbtn.danger:hover { color: var(--red); border-color: var(--red); }
 .hbtn.busy { color: var(--bg); background: var(--lime); border-color: var(--lime); }
 .hbtn.busy .px { animation: blink .6s steps(1) infinite; }
 .settings { position: relative; }
@@ -407,8 +408,9 @@ const SCRIPT = `
   document.addEventListener("keydown", function (e) {
     if (e.key === "r" && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement !== q) reloadNow();
   });
+  var reloadTimer = null;
   if (every > 0) {
-    setInterval(function () {
+    reloadTimer = setInterval(function () {
       // never yank the page while someone is typing or editing settings
       if (document.hidden) return;
       if (document.activeElement && document.activeElement.closest("input, select, textarea")) return;
@@ -489,6 +491,27 @@ const SCRIPT = `
         })
         .catch(function (err) {
           purgeBtn.disabled = false;
+          alert(err.message);
+        });
+    });
+  }
+
+  var stopBtn = document.getElementById("stop-server");
+  if (stopBtn) {
+    stopBtn.addEventListener("click", function () {
+      stopBtn.disabled = true;
+      fetch("/api/shutdown", { method: "POST" })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d && res.d.error ? res.d.error : "Stop failed");
+          if (reloadTimer) { clearInterval(reloadTimer); reloadTimer = null; }
+          var st = document.querySelector(".status");
+          var stText = document.getElementById("status-text");
+          if (st) st.classList.remove("live");
+          if (stText) stText.textContent = "server stopped";
+        })
+        .catch(function (err) {
+          stopBtn.disabled = false;
           alert(err.message);
         });
     });
@@ -612,6 +635,7 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number; i
     live ? "live · updated just now" : `snapshot · ${time(new Date().toISOString())} UTC`
   }</span></span>
   <button type="button" class="hbtn" id="reload" title="Reload (r)" aria-label="Reload the dashboard">${icon("reload", 14)}<span>reload</span></button>
+  ${live ? `<button type="button" class="hbtn danger" id="stop-server" title="Stop UI server" aria-label="Stop UI server">${icon("stop", 14)}<span>stop</span></button>` : ""}
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
     <div class="panel">${settings}</div>
   </details>

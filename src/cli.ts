@@ -9,7 +9,7 @@ import { runMcp } from "./mcp.js";
 import { appendSnippet, SNIPPET } from "./snippet.js";
 import { normalizeAutoHandover, openStore } from "./store.js";
 import { openDashboardOnce, openFile, writeDashboard } from "./dashboard.js";
-import { ensureUiServerDaemon, startUiServer } from "./ui-server.js";
+import { ensureUiServerDaemon, startUiServer, stopUiServer } from "./ui-server.js";
 import { renderNote } from "./render.js";
 import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./worktree.js";
 import { statusText } from "./summary.js";
@@ -25,7 +25,7 @@ Usage:
   shiftctl status [--agent NAME]        show pending handovers, messages, locks
   shiftctl worktree add NAME [--base REF]   new git worktree on branch shift/NAME, sharing .shift/
   shiftctl worktree list | remove NAME [--force]
-  shiftctl ui [--open] [--serve] [--port N] [--watch [SECONDS]] [--out FILE]
+  shiftctl ui [--open] [--serve] [--stop] [--port N] [--watch [SECONDS]] [--out FILE]
                                         Interactive HTML dashboard (or static snapshot with --out)
   shiftctl note "TEXT" [--to AGENT|all] [--kind KIND] [--ref ID]
                                         leave a note or message for the agents (as "human")
@@ -152,10 +152,19 @@ export async function main(argv: string[]): Promise<number> {
     case "ui": {
       const store = openStore();
       if (!store.initialized) throw new Error(`shift: no .shift/ in ${store.root}; run shiftctl init`);
+      if (rest.includes("--stop")) {
+        const res = await stopUiServer(store);
+        console.log(
+          res.stopped
+            ? ok(`stopped interactive ui (pid ${res.pid}, port ${res.port})`)
+            : info("no running interactive ui server"),
+        );
+        return 0;
+      }
       const outFlag = flag(rest, "--out");
       if (rest.includes("--serve")) {
         const port = Number(flag(rest, "--port")) || 0;
-        const srv = await startUiServer(store, { port });
+        const srv = await startUiServer(store, { port, onShutdown: () => process.exit(0) });
         console.log(`${ok(`interactive ui ${c.bold(srv.url)}`)} ${c.dim("· Ctrl+C to stop")}`);
         if (rest.includes("--open")) openDashboardOnce(store, srv.url, rest.includes("--force"));
         return -1;

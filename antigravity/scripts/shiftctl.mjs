@@ -14890,6 +14890,7 @@ var ICONS = {
   terminal: ["########", "#......#", "#.#....#", "#..#...#", "#.#....#", "#...##.#", "#......#", "########"],
   search: [".####...", "#....#..", "#....#..", "#....#..", ".####...", ".....#..", "......#.", ".......#"],
   reload: ["..#####.", ".#....##", "#....###", "#.......", "#.......", "#......#", ".#....#.", "..####.."],
+  stop: ["........", ".######.", ".######.", ".######.", ".######.", ".######.", ".######.", "........"],
   copy: ["#####...", "#...#...", "#.######", "#.#....#", "###....#", "..#....#", "..#....#", "..######"]
 };
 var icon = (name, size = 16, title) => pixelSvg(ICONS[name], { size, title });
@@ -15454,6 +15455,7 @@ th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: upper
 
 .hbtn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
 .hbtn:hover { color: var(--lime); border-color: var(--lime); }
+.hbtn.danger:hover { color: var(--red); border-color: var(--red); }
 .hbtn.busy { color: var(--bg); background: var(--lime); border-color: var(--lime); }
 .hbtn.busy .px { animation: blink .6s steps(1) infinite; }
 .settings { position: relative; }
@@ -15563,8 +15565,9 @@ var SCRIPT = `
   document.addEventListener("keydown", function (e) {
     if (e.key === "r" && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement !== q) reloadNow();
   });
+  var reloadTimer = null;
   if (every > 0) {
-    setInterval(function () {
+    reloadTimer = setInterval(function () {
       // never yank the page while someone is typing or editing settings
       if (document.hidden) return;
       if (document.activeElement && document.activeElement.closest("input, select, textarea")) return;
@@ -15645,6 +15648,27 @@ var SCRIPT = `
         })
         .catch(function (err) {
           purgeBtn.disabled = false;
+          alert(err.message);
+        });
+    });
+  }
+
+  var stopBtn = document.getElementById("stop-server");
+  if (stopBtn) {
+    stopBtn.addEventListener("click", function () {
+      stopBtn.disabled = true;
+      fetch("/api/shutdown", { method: "POST" })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d && res.d.error ? res.d.error : "Stop failed");
+          if (reloadTimer) { clearInterval(reloadTimer); reloadTimer = null; }
+          var st = document.querySelector(".status");
+          var stText = document.getElementById("status-text");
+          if (st) st.classList.remove("live");
+          if (stText) stText.textContent = "server stopped";
+        })
+        .catch(function (err) {
+          stopBtn.disabled = false;
           alert(err.message);
         });
     });
@@ -15737,6 +15761,7 @@ function renderDashboard(store, opts = {}) {
   <span class="spacer"></span>
   <span class="status ${live ? "live" : ""}" role="status" title="${live ? `reloads every ${opts.refreshSeconds}s; shows when the data last changed` : ""}"><span class="dot"></span><span id="status-text">${live ? "live \xB7 updated just now" : `snapshot \xB7 ${time((/* @__PURE__ */ new Date()).toISOString())} UTC`}</span></span>
   <button type="button" class="hbtn" id="reload" title="Reload (r)" aria-label="Reload the dashboard">${icon("reload", 14)}<span>reload</span></button>
+  ${live ? `<button type="button" class="hbtn danger" id="stop-server" title="Stop UI server" aria-label="Stop UI server">${icon("stop", 14)}<span>stop</span></button>` : ""}
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
     <div class="panel">${settings}</div>
   </details>
@@ -46229,6 +46254,7 @@ import fs6 from "node:fs";
 import http from "node:http";
 import path9 from "node:path";
 import { spawn as spawn3 } from "node:child_process";
+var DEFAULT_IDLE_TIMEOUT_MS = 10 * 6e4;
 var serverFile = (store) => path9.join(store.dir, "ui-server.json");
 function getLiveUiServer(store) {
   const file2 = serverFile(store);
@@ -46242,6 +46268,25 @@ function getLiveUiServer(store) {
   } catch {
   }
   return void 0;
+}
+async function stopUiServer(store) {
+  const info2 = getLiveUiServer(store);
+  if (!info2) return { stopped: false };
+  try {
+    process.kill(info2.pid, "SIGTERM");
+  } catch {
+  }
+  for (let i = 0; i < 20; i++) {
+    if (!isPidAlive(info2.pid)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  try {
+    if (!isPidAlive(info2.pid) && fs6.existsSync(serverFile(store))) {
+      fs6.unlinkSync(serverFile(store));
+    }
+  } catch {
+  }
+  return { stopped: true, pid: info2.pid, port: info2.port };
 }
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -46307,6 +46352,16 @@ function sanitizeConfigPatch(body) {
   return patch;
 }
 async function startUiServer(store, opts = {}) {
+  const idleTimeoutMs = opts.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+  let lastActivity = Date.now();
+  let closed = false;
+  let idleTimer;
+  let closeFn;
+  const triggerShutdown = () => {
+    void closeFn().then(() => {
+      opts.onShutdown?.();
+    });
+  };
   const server = http.createServer(async (req, res) => {
     const urlPath = (req.url ?? "/").split("?")[0];
     const method = (req.method ?? "GET").toUpperCase();
@@ -46319,6 +46374,14 @@ async function startUiServer(store, opts = {}) {
         });
         res.end(html);
         return;
+      }
+      if (method === "POST" && urlPath === "/api/shutdown") {
+        json2(res, 200, { ok: true, stopping: true });
+        res.once("finish", () => triggerShutdown());
+        return;
+      }
+      if (method !== "GET" && method !== "HEAD") {
+        lastActivity = Date.now();
       }
       if (method === "POST" && urlPath === "/api/config") {
         const body = await readJsonBody(req);
@@ -46372,16 +46435,45 @@ async function startUiServer(store, opts = {}) {
     } catch {
     }
   };
+  closeFn = () => {
+    if (closed) return Promise.resolve();
+    closed = true;
+    if (idleTimer) {
+      clearInterval(idleTimer);
+      idleTimer = void 0;
+    }
+    process.removeListener("SIGINT", cleanup);
+    process.removeListener("SIGTERM", cleanup);
+    process.removeListener("exit", cleanup);
+    cleanup();
+    return new Promise((resolve) => {
+      server.close(() => resolve());
+      server.closeIdleConnections?.();
+    });
+  };
+  if (idleTimeoutMs > 0) {
+    const checkMs = Math.min(3e4, Math.max(10, Math.floor(idleTimeoutMs / 4)));
+    idleTimer = setInterval(() => {
+      try {
+        if (store.activeAgents().length > 0) {
+          lastActivity = Date.now();
+          return;
+        }
+      } catch {
+      }
+      if (Date.now() - lastActivity >= idleTimeoutMs) {
+        triggerShutdown();
+      }
+    }, checkMs);
+    idleTimer.unref();
+  }
   process.once("SIGINT", cleanup);
   process.once("SIGTERM", cleanup);
   process.once("exit", cleanup);
   return {
     url: url2,
     port,
-    close: () => new Promise((resolve) => {
-      cleanup();
-      server.close(() => resolve());
-    })
+    close: closeFn
   };
 }
 async function ensureUiServerDaemon(store) {
@@ -46409,7 +46501,7 @@ async function ensureUiServerDaemon(store) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.4.5" : "dev";
+var VERSION = true ? "0.4.6" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -47020,7 +47112,7 @@ Usage:
   shiftctl status [--agent NAME]        show pending handovers, messages, locks
   shiftctl worktree add NAME [--base REF]   new git worktree on branch shift/NAME, sharing .shift/
   shiftctl worktree list | remove NAME [--force]
-  shiftctl ui [--open] [--serve] [--port N] [--watch [SECONDS]] [--out FILE]
+  shiftctl ui [--open] [--serve] [--stop] [--port N] [--watch [SECONDS]] [--out FILE]
                                         Interactive HTML dashboard (or static snapshot with --out)
   shiftctl note "TEXT" [--to AGENT|all] [--kind KIND] [--ref ID]
                                         leave a note or message for the agents (as "human")
@@ -47144,10 +47236,17 @@ ${info("start an agent there, for example:")}
     case "ui": {
       const store = openStore();
       if (!store.initialized) throw new Error(`shift: no .shift/ in ${store.root}; run shiftctl init`);
+      if (rest.includes("--stop")) {
+        const res = await stopUiServer(store);
+        console.log(
+          res.stopped ? ok(`stopped interactive ui (pid ${res.pid}, port ${res.port})`) : info("no running interactive ui server")
+        );
+        return 0;
+      }
       const outFlag = flag(rest, "--out");
       if (rest.includes("--serve")) {
         const port = Number(flag(rest, "--port")) || 0;
-        const srv = await startUiServer(store, { port });
+        const srv = await startUiServer(store, { port, onShutdown: () => process.exit(0) });
         console.log(`${ok(`interactive ui ${c.bold(srv.url)}`)} ${c.dim("\xB7 Ctrl+C to stop")}`);
         if (rest.includes("--open")) openDashboardOnce(store, srv.url, rest.includes("--force"));
         return -1;

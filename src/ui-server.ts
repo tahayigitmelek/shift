@@ -15,6 +15,8 @@ export interface UiServerInfo {
   started_at: string;
 }
 
+export const DEFAULT_IDLE_TIMEOUT_MS = 10 * 60_000;
+
 const serverFile = (store: Store) => path.join(store.dir, "ui-server.json");
 
 export function getLiveUiServer(store: Store): UiServerInfo | undefined {
@@ -29,6 +31,26 @@ export function getLiveUiServer(store: Store): UiServerInfo | undefined {
     if (fs.existsSync(file)) fs.unlinkSync(file);
   } catch {}
   return undefined;
+}
+
+export async function stopUiServer(store: Store): Promise<{ stopped: boolean; pid?: number; port?: number }> {
+  const info = getLiveUiServer(store);
+  if (!info) return { stopped: false };
+  try {
+    process.kill(info.pid, "SIGTERM");
+  } catch {
+    // process may have exited right before kill
+  }
+  for (let i = 0; i < 20; i++) {
+    if (!isPidAlive(info.pid)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  try {
+    if (!isPidAlive(info.pid) && fs.existsSync(serverFile(store))) {
+      fs.unlinkSync(serverFile(store));
+    }
+  } catch {}
+  return { stopped: true, pid: info.pid, port: info.port };
 }
 
 function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
@@ -99,8 +121,20 @@ function sanitizeConfigPatch(body: Record<string, unknown>): Partial<Config> {
 
 export async function startUiServer(
   store: Store,
-  opts: { port?: number; writeInfo?: boolean } = {},
+  opts: { port?: number; writeInfo?: boolean; idleTimeoutMs?: number; onShutdown?: () => void } = {},
 ): Promise<{ url: string; port: number; close: () => Promise<void> }> {
+  const idleTimeoutMs = opts.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+  let lastActivity = Date.now();
+  let closed = false;
+  let idleTimer: NodeJS.Timeout | undefined;
+  let closeFn: () => Promise<void>;
+
+  const triggerShutdown = () => {
+    void closeFn().then(() => {
+      opts.onShutdown?.();
+    });
+  };
+
   const server = http.createServer(async (req, res) => {
     const urlPath = (req.url ?? "/").split("?")[0];
     const method = (req.method ?? "GET").toUpperCase();
@@ -113,6 +147,17 @@ export async function startUiServer(
         });
         res.end(html);
         return;
+      }
+
+      if (method === "POST" && urlPath === "/api/shutdown") {
+        json(res, 200, { ok: true, stopping: true });
+        res.once("finish", () => triggerShutdown());
+        return;
+      }
+
+      // Interactive mutations count as user activity and reset the idle timer
+      if (method !== "GET" && method !== "HEAD") {
+        lastActivity = Date.now();
       }
 
       if (method === "POST" && urlPath === "/api/config") {
@@ -175,6 +220,42 @@ export async function startUiServer(
     } catch {}
   };
 
+  closeFn = () => {
+    if (closed) return Promise.resolve();
+    closed = true;
+    if (idleTimer) {
+      clearInterval(idleTimer);
+      idleTimer = undefined;
+    }
+    process.removeListener("SIGINT", cleanup);
+    process.removeListener("SIGTERM", cleanup);
+    process.removeListener("exit", cleanup);
+    cleanup();
+    return new Promise<void>((resolve) => {
+      server.close(() => resolve());
+      // Force-close keep-alive sockets so shutdown does not stall
+      server.closeIdleConnections?.();
+    });
+  };
+
+  if (idleTimeoutMs > 0) {
+    const checkMs = Math.min(30_000, Math.max(10, Math.floor(idleTimeoutMs / 4)));
+    idleTimer = setInterval(() => {
+      try {
+        if (store.activeAgents().length > 0) {
+          lastActivity = Date.now();
+          return;
+        }
+      } catch {
+        // if presence cannot be read, fall back to activity timestamp
+      }
+      if (Date.now() - lastActivity >= idleTimeoutMs) {
+        triggerShutdown();
+      }
+    }, checkMs);
+    idleTimer.unref();
+  }
+
   process.once("SIGINT", cleanup);
   process.once("SIGTERM", cleanup);
   process.once("exit", cleanup);
@@ -182,11 +263,7 @@ export async function startUiServer(
   return {
     url,
     port,
-    close: () =>
-      new Promise<void>((resolve) => {
-        cleanup();
-        server.close(() => resolve());
-      }),
+    close: closeFn,
   };
 }
 

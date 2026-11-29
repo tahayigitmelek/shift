@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.4.5" src="https://img.shields.io/badge/version-0.4.5-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.4.6" src="https://img.shields.io/badge/version-0.4.6-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -380,6 +380,11 @@ file, so you never end up with one page per agent:
 - **One tab.** If two agents are asked to open it at the same time, only the first opens a browser
   tab; the second answers that the same live page is already open. Pass `force: true`
   (`shiftctl ui --open --force`) if you closed the tab.
+- **Auto-stop & manual stop.** When opened as a live UI server (`http://127.0.0.1:<port>/`), it runs
+  in the background so closing an agent does not drop your browser view. It automatically shuts down
+  after 10 minutes with no active agents or UI actions, or you can stop it immediately with the
+  **stop** button in the header or `shiftctl ui --stop`. All state stays in `.shift/` JSON/Markdown
+  files, so nothing is lost when you reopen it.
 
 It works offline, adapts to phone width, and has a filter (press `/`) and status chips for
 handovers. Click a command card to copy it.
@@ -952,8 +957,8 @@ shiftctl mcp                            Start the MCP server on stdio
 shiftctl init [--agents-md FILE]        Create .shift/; optionally append the protocol block to FILE
 shiftctl status [--agent NAME]          Show the overview from NAME's point of view (default: human)
 shiftctl stats                          Per-agent track record
-shiftctl ui [--open] [--serve] [--port N] [--watch [S]] [--out FILE]   (or /shift:ui, shift_dashboard)
-                                        Interactive dashboard (edit settings, close/delete handovers, purge superseded)
+shiftctl ui [--open] [--serve] [--stop] [--port N] [--watch [S]] [--out FILE]   (or /shift:ui, shift_dashboard)
+                                        Interactive dashboard (edit settings, close/delete handovers, purge superseded, stop server)
 shiftctl worktree add NAME [--base REF] New worktree on branch shift/NAME, sharing .shift/
 shiftctl worktree list | remove NAME [--force]
 shiftctl note "TEXT" [--to A] [--kind K] [--ref ID]
@@ -1042,7 +1047,7 @@ Missing keys fall back to the defaults, so an old config keeps working.
 ```
 .shift/
   config.yml
-  .gitignore              ignores locks.json, presence.json, dashboard.html, ui.json, .mutex/, *.tmp
+  .gitignore              ignores locks.json, presence.json, dashboard.html, ui.json, ui-server.json, .mutex/, *.tmp
   SUMMARY.md              rolling project summary written by compaction
   handovers/<id>.md
   reviews/<id>.md
@@ -1053,6 +1058,7 @@ Missing keys fall back to the defaults, so an old config keeps working.
   presence.json           last heartbeat per agent (ephemeral)
   dashboard.html          the shared live dashboard (ephemeral)
   ui.json                 when the dashboard was last opened, to avoid duplicate tabs (ephemeral)
+  ui-server.json          PID and port of the running interactive UI server (ephemeral)
   log.jsonl               append-only event log
 ```
 

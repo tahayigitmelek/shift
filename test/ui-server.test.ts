@@ -32,6 +32,7 @@ describe("interactive UI server & handover management", () => {
       expect(htmlRes.status).toBe(200);
       const html = await htmlRes.text();
       expect(html).toContain('id="cfg-form"');
+      expect(html).toContain('id="stop-server"');
       expect(html).toContain("Close handover");
       expect(html).toContain("purge-superseded");
 
@@ -92,6 +93,61 @@ describe("interactive UI server & handover management", () => {
     } finally {
       if (prevRoot === undefined) delete process.env.SHIFT_ROOT;
       else process.env.SHIFT_ROOT = prevRoot;
+    }
+  });
+
+  it("shuts down via POST /api/shutdown and handles ui --stop when idle", async () => {
+    let shutdownCalled = false;
+    const srv = await startUiServer(store, {
+      writeInfo: false,
+      idleTimeoutMs: 0,
+      onShutdown: () => {
+        shutdownCalled = true;
+      },
+    });
+    const res = await fetch(`${srv.url}api/shutdown`, { method: "POST" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, stopping: true });
+
+    for (let i = 0; i < 30 && !shutdownCalled; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(shutdownCalled).toBe(true);
+    await expect(fetch(srv.url)).rejects.toThrow();
+
+    const prevRoot = process.env.SHIFT_ROOT;
+    process.env.SHIFT_ROOT = root;
+    try {
+      expect(await main(["ui", "--stop"])).toBe(0);
+    } finally {
+      if (prevRoot === undefined) delete process.env.SHIFT_ROOT;
+      else process.env.SHIFT_ROOT = prevRoot;
+    }
+  });
+
+  it("auto-closes after idleTimeoutMs only when no agents are active", async () => {
+    store.touch("codex#1", 0);
+    let shutdownCount = 0;
+    const srv = await startUiServer(store, {
+      writeInfo: false,
+      idleTimeoutMs: 60,
+      onShutdown: () => {
+        shutdownCount++;
+      },
+    });
+    try {
+      // With an active agent, the server stays alive past idleTimeoutMs
+      await new Promise((r) => setTimeout(r, 120));
+      expect(shutdownCount).toBe(0);
+
+      // Once the agent ends its session, the idle timer triggers shutdown
+      store.endSession("codex#1");
+      for (let i = 0; i < 30 && shutdownCount === 0; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(shutdownCount).toBe(1);
+    } finally {
+      await srv.close();
     }
   });
 });
