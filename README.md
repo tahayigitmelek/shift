@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.4.3" src="https://img.shields.io/badge/version-0.4.3-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.4.4" src="https://img.shields.io/badge/version-0.4.4-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -763,8 +763,11 @@ Limits on noise:
 - A session is never blamed for changes that were there before it started (the baseline is reset on
   a new session, kept across resume and compaction).
 
-`auto_handover: draft` records drafts everywhere without asking; `off` disables all of it. Without
-git, shift cannot see changes and stays silent. The last prompt (first 300 characters) is kept in
+`auto_handover: draft` records drafts everywhere without asking; `off` (or `manual`) disables
+automatic turn-end and session-end handovers so you only create handovers explicitly via
+`shiftctl handover "..."` or `shift_handover_create`. Toggle anytime with `shiftctl auto-handover off|ask|draft`
+(or `manual|auto`), the `shift_auto_handover` MCP tool, or `SHIFT_AUTO_HANDOVER=off` in the environment.
+Without git, shift cannot see changes and stays silent. The last prompt (first 300 characters) is kept in
 `presence.json` (git-ignored) and becomes the goal of a draft, so it ends up in `.shift/handovers/`.
 
 ### Worktrees
@@ -900,6 +903,7 @@ superseded handovers are kept on disk so `.shift/handovers/` does not grow unbou
 | `shift_task_take` | `id`, `force` | The task, now `doing` and owned by you |
 | `shift_task_update` | `id`, `status`, `owner` (null unassigns), `note`, `depends_on[]`, `title`, `description` | The updated task |
 | `shift_stats` | none | Per-agent track record table |
+| `shift_auto_handover` | `mode` (`ask` \| `draft` \| `off` \| `auto` \| `manual` \| `on`), `enabled` (`true` \| `false`) | Current or updated `auto_handover` mode in `.shift/config.yml` |
 
 Errors come back as MCP tool errors (`isError: true`) with a readable message, for example
 `shift: cannot ack your own handover` or `shift: claim index 5 out of range (handover has 2 claims)`.
@@ -958,6 +962,10 @@ shiftctl snippet                        Print the protocol block for AGENTS.md /
 shiftctl verify ID [--yes] [--record] [--agent NAME]
                                         Run a handover's claim commands (asks first unless --yes);
                                         --record saves a review by NAME (default human); exit 2 on failure
+shiftctl handover [GOAL] [--to AGENT|all] [--done TEXT...] [--not-done TEXT...] [--next TEXT...] [--risk TEXT...] [--tasks ID,...] [--keep-locks] [--agent NAME]
+                                        Create a manual handover (useful when auto_handover is off)
+shiftctl auto-handover [ask|draft|off|auto|manual]
+                                        Inspect or toggle automatic turn/session-end handovers
 shiftctl hook session-start --agent N [--format claude|gemini|codex]
 shiftctl hook pre-tool-use --agent N [--format claude|gemini|codex]
 shiftctl hook session-end --agent N     Hook entry point (reads hook JSON on stdin)
@@ -975,6 +983,7 @@ Environment variables:
 | `SHIFT_ROOT` | Overrides the project root |
 | `CLAUDE_PROJECT_DIR` | Set by Claude Code; used as the starting point to find the root |
 | `SHIFT_INSTANCE` | Overrides the session id (host PID); empty turns session detection off |
+| `SHIFT_AUTO_HANDOVER` | Overrides `auto_handover` (`ask`, `draft`, `off`, `auto`, `manual`, `on`) |
 
 The project root is `SHIFT_ROOT`, otherwise the nearest ancestor directory that contains
 `.shift/`, otherwise the git top level, otherwise the current directory.
@@ -1013,7 +1022,7 @@ notify_command: []
 | `compact_threshold` | integer | `20` | `shift_status` suggests compaction when this many items can be folded |
 | `presence_active_minutes` | integer | `10` | An agent seen within this window is listed as active |
 | `presence_stale_minutes` | integer | `20` | Auto locks of an agent silent this long stop counting |
-| `auto_handover` | `ask`, `draft`, `off` | `ask` | [Automatic handovers](#automatic-handovers): ask the agent (Claude Code) or record a draft |
+| `auto_handover` | `ask`, `draft`, `off` (aliases: `auto`, `manual`, `on`) | `ask` | [Automatic handovers](#automatic-handovers): ask the agent, record a draft, or `off` for manual-only (`shiftctl auto-handover`) |
 | `handover_interval_minutes` | integer | `15` | Do not ask a session that handed over this recently; session end catches the rest |
 | `worktree_dir` | path | `../{repo}.worktrees` | Where `shiftctl worktree add` creates worktrees, relative to the project |
 | `notify` | boolean | `false` | Desktop notifications, see [Notifications](#notifications) |

@@ -8,6 +8,7 @@ import { refreshDashboardIfOpen } from "./dashboard.js";
 import { notificationFor, sendNotification } from "./notify.js";
 import { fromDoc, renderHandover, renderNote, renderReview, toDoc } from "./render.js";
 import type {
+  AutoHandoverMode,
   Claim,
   ClaimVerdict,
   Config,
@@ -20,6 +21,29 @@ import type {
   Presence,
   Review,
 } from "./types.js";
+
+export function normalizeAutoHandover(value: unknown): AutoHandoverMode {
+  if (value === true) return "ask";
+  if (value === false) return "off";
+  if (typeof value === "string") {
+    switch (value.trim().toLowerCase()) {
+      case "ask":
+      case "auto":
+      case "on":
+      case "true":
+      case "1":
+        return "ask";
+      case "draft":
+        return "draft";
+      case "off":
+      case "manual":
+      case "false":
+      case "0":
+        return "off";
+    }
+  }
+  throw new Error(`Invalid auto_handover value "${String(value)}". Use: ask, draft, off (or on/auto/manual).`);
+}
 
 export const DEFAULT_CONFIG: Config = {
   lock_mode: "deny",
@@ -140,7 +164,25 @@ export class Store {
 
   config(): Config {
     const raw = readIfExists(this.p("config.yml"));
-    return { ...DEFAULT_CONFIG, ...(raw ? (YAML.parse(raw) ?? {}) : {}) };
+    const merged = { ...DEFAULT_CONFIG, ...(raw ? (YAML.parse(raw) ?? {}) : {}) };
+    merged.auto_handover = normalizeAutoHandover(merged.auto_handover);
+    if (process.env.SHIFT_AUTO_HANDOVER?.trim()) {
+      merged.auto_handover = normalizeAutoHandover(process.env.SHIFT_AUTO_HANDOVER);
+    }
+    return merged;
+  }
+
+  setConfig(patch: Partial<Config>): Config {
+    if (!this.initialized) throw new Error("Not initialized. Run shiftctl init first.");
+    const raw = readIfExists(this.p("config.yml"));
+    const current = raw ? (YAML.parse(raw) ?? {}) : {};
+    const normalized: Partial<Config> = { ...patch };
+    if (normalized.auto_handover !== undefined) {
+      normalized.auto_handover = normalizeAutoHandover(normalized.auto_handover);
+    }
+    const next = { ...DEFAULT_CONFIG, ...current, ...normalized };
+    writeAtomic(this.p("config.yml"), CONFIG_HEADER + YAML.stringify(next));
+    return this.config();
   }
 
   // ---------- events ----------

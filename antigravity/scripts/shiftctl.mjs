@@ -11661,7 +11661,7 @@ var require_core = __commonJS({
     var util_1 = require_util();
     var $dataRefSchema = require_data();
     var uri_1 = require_uri();
-    var defaultRegExp = (str, flags) => new RegExp(str, flags);
+    var defaultRegExp = (str, flags2) => new RegExp(str, flags2);
     defaultRegExp.code = "new RegExp";
     var META_IGNORE_OPTIONS = ["removeAdditional", "useDefaults", "coerceTypes"];
     var EXT_SCOPE_NAMES = /* @__PURE__ */ new Set([
@@ -15774,6 +15774,28 @@ function sendNotification(cfg, message, title = "shift") {
 }
 
 // src/store.ts
+function normalizeAutoHandover(value) {
+  if (value === true) return "ask";
+  if (value === false) return "off";
+  if (typeof value === "string") {
+    switch (value.trim().toLowerCase()) {
+      case "ask":
+      case "auto":
+      case "on":
+      case "true":
+      case "1":
+        return "ask";
+      case "draft":
+        return "draft";
+      case "off":
+      case "manual":
+      case "false":
+      case "0":
+        return "off";
+    }
+  }
+  throw new Error(`Invalid auto_handover value "${String(value)}". Use: ask, draft, off (or on/auto/manual).`);
+}
 var DEFAULT_CONFIG = {
   lock_mode: "deny",
   lock_ttl_minutes: 120,
@@ -15853,7 +15875,24 @@ var Store = class _Store {
   }
   config() {
     const raw = readIfExists(this.p("config.yml"));
-    return { ...DEFAULT_CONFIG, ...raw ? import_yaml2.default.parse(raw) ?? {} : {} };
+    const merged = { ...DEFAULT_CONFIG, ...raw ? import_yaml2.default.parse(raw) ?? {} : {} };
+    merged.auto_handover = normalizeAutoHandover(merged.auto_handover);
+    if (process.env.SHIFT_AUTO_HANDOVER?.trim()) {
+      merged.auto_handover = normalizeAutoHandover(process.env.SHIFT_AUTO_HANDOVER);
+    }
+    return merged;
+  }
+  setConfig(patch) {
+    if (!this.initialized) throw new Error("Not initialized. Run shiftctl init first.");
+    const raw = readIfExists(this.p("config.yml"));
+    const current = raw ? import_yaml2.default.parse(raw) ?? {} : {};
+    const normalized = { ...patch };
+    if (normalized.auto_handover !== void 0) {
+      normalized.auto_handover = normalizeAutoHandover(normalized.auto_handover);
+    }
+    const next = { ...DEFAULT_CONFIG, ...current, ...normalized };
+    writeAtomic(this.p("config.yml"), CONFIG_HEADER + import_yaml2.default.stringify(next));
+    return this.config();
   }
   // ---------- events ----------
   log(agent, type, summary, ref) {
@@ -42499,13 +42538,13 @@ function stringifyRegExpWithFlags(regex, refs) {
   if (!refs.applyRegexFlags || !regex.flags) {
     return regex.source;
   }
-  const flags = {
+  const flags2 = {
     i: regex.flags.includes("i"),
     m: regex.flags.includes("m"),
     s: regex.flags.includes("s")
     // `.` matches newlines
   };
-  const source = flags.i ? regex.source.toLowerCase() : regex.source;
+  const source = flags2.i ? regex.source.toLowerCase() : regex.source;
   let pattern = "";
   let isEscaped = false;
   let inCharGroup = false;
@@ -42516,7 +42555,7 @@ function stringifyRegExpWithFlags(regex, refs) {
       isEscaped = false;
       continue;
     }
-    if (flags.i) {
+    if (flags2.i) {
       if (inCharGroup) {
         if (source[i].match(/[a-z]/)) {
           if (inCharRange) {
@@ -42536,7 +42575,7 @@ function stringifyRegExpWithFlags(regex, refs) {
         continue;
       }
     }
-    if (flags.m) {
+    if (flags2.m) {
       if (source[i] === "^") {
         pattern += `(^|(?<=[\r
 ]))`;
@@ -42547,7 +42586,7 @@ function stringifyRegExpWithFlags(regex, refs) {
         continue;
       }
     }
-    if (flags.s && source[i] === ".") {
+    if (flags2.s && source[i] === ".") {
       pattern += inCharGroup ? `${source[i]}\r
 ` : `[${source[i]}\r
 ]`;
@@ -46047,7 +46086,7 @@ function instructionFiles(root, files) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.4.3" : "dev";
+var VERSION = true ? "0.4.4" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -46458,6 +46497,26 @@ ${claimed.map((l) => lockLine(l, agent())).join("\n")}`;
 ${c2.map((l) => lockLine(l, agent())).join("\n")}` : "Free.";
     })
   );
+  server.registerTool(
+    "shift_auto_handover",
+    {
+      description: "Get or set automatic handover mode at turn/session end. Omit parameters to inspect; pass mode ('ask', 'draft', 'off', 'auto', 'manual') or enabled (true/false) to update .shift/config.yml.",
+      inputSchema: {
+        mode: external_exports.enum(["ask", "draft", "off", "auto", "manual", "on"]).optional(),
+        enabled: external_exports.boolean().optional()
+      }
+    },
+    g(({ mode, enabled: enabled2 }) => {
+      const target = mode !== void 0 ? mode : enabled2 !== void 0 ? enabled2 ? "ask" : "off" : void 0;
+      if (target === void 0) {
+        const current = store.config().auto_handover;
+        const envNote = process.env.SHIFT_AUTO_HANDOVER?.trim() ? ` (env SHIFT_AUTO_HANDOVER=${process.env.SHIFT_AUTO_HANDOVER})` : "";
+        return `auto_handover: ${current} (${current === "off" ? "manual" : "auto"})${envNote}`;
+      }
+      const next = store.setConfig({ auto_handover: normalizeAutoHandover(target) });
+      return `auto_handover updated to ${next.auto_handover} (${next.auto_handover === "off" ? "manual" : "auto"}).`;
+    })
+  );
   return server;
 }
 async function runMcp() {
@@ -46613,10 +46672,33 @@ Usage:
   shiftctl hook turn-end --agent NAME      handover check at turn end (asks the agent or drafts one)
   shiftctl hook stop --agent NAME
 
-Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root.`;
+  shiftctl handover [GOAL] [--to AGENT|all] [--done TEXT...] [--not-done TEXT...] [--next TEXT...] [--risk TEXT...] [--tasks ID,...] [--keep-locks] [--agent NAME]
+  shiftctl auto-handover [ask|draft|off|auto|manual]
+
+Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root, SHIFT_AUTO_HANDOVER overrides auto_handover.`;
 function flag(args, name) {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : void 0;
+}
+function flags(args, name) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === name && args[i + 1] !== void 0) out.push(args[++i]);
+  }
+  return out;
+}
+function positionalArgs(args, valueFlags, boolFlags) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (valueFlags.has(a)) {
+      i++;
+      continue;
+    }
+    if (boolFlags.has(a)) continue;
+    out.push(a);
+  }
+  return out;
 }
 async function main(argv) {
   const [cmd, ...rest] = argv;
@@ -46741,6 +46823,43 @@ ${rule()}
     case "stats":
       console.log(renderStats(agentStats(openStore())));
       return 0;
+    case "auto-handover": {
+      const store = openStore();
+      const rawMode = rest[0];
+      const describe3 = (m) => `${m} (${m === "off" ? "manual" : "auto"})`;
+      if (!rawMode) {
+        const current = store.config().auto_handover;
+        const envNote = process.env.SHIFT_AUTO_HANDOVER?.trim() ? ` [env SHIFT_AUTO_HANDOVER=${process.env.SHIFT_AUTO_HANDOVER}]` : "";
+        console.log(`auto_handover: ${describe3(current)}${envNote}`);
+        return 0;
+      }
+      const mode = normalizeAutoHandover(rawMode);
+      const updated = store.setConfig({ auto_handover: mode });
+      console.log(`auto_handover: ${describe3(updated.auto_handover)}`);
+      return 0;
+    }
+    case "handover": {
+      const store = openStore();
+      const goalParts = positionalArgs(
+        rest,
+        /* @__PURE__ */ new Set(["--to", "--done", "--not-done", "--next", "--risk", "--tasks", "--agent"]),
+        /* @__PURE__ */ new Set(["--keep-locks"])
+      );
+      const goal = goalParts.join(" ").trim() || "Manual handover";
+      const h = store.createHandover(resolveAgent(flag(rest, "--agent") ?? "human"), {
+        goal,
+        to: flag(rest, "--to"),
+        done: flags(rest, "--done").map((text2) => ({ text: text2 })),
+        not_done: flags(rest, "--not-done"),
+        next_steps: flags(rest, "--next"),
+        risks: flags(rest, "--risk"),
+        tasks: flag(rest, "--tasks")?.split(",").map((s) => s.trim()).filter(Boolean),
+        keep_locks: rest.includes("--keep-locks"),
+        auto: false
+      });
+      console.log(`Created handover ${h.id} (to: ${h.to}): ${h.goal}`);
+      return 0;
+    }
     case "snippet":
       process.stdout.write(SNIPPET);
       return 0;
@@ -46780,12 +46899,17 @@ ${styleUsage(USAGE)}`);
       return 1;
   }
 }
-main(process.argv.slice(2)).then(
-  (code) => {
-    if (code >= 0) process.exit(code);
-  },
-  (err) => {
-    console.error(fail(String(err instanceof Error ? err.message : err)));
-    process.exit(1);
-  }
-);
+if (!process.env.VITEST) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      if (code >= 0) process.exit(code);
+    },
+    (err) => {
+      console.error(fail(String(err instanceof Error ? err.message : err)));
+      process.exit(1);
+    }
+  );
+}
+export {
+  main
+};

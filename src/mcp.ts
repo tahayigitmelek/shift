@@ -5,7 +5,7 @@ import { ownerLabel, resolveActor, sameActor } from "./identity.js";
 import { handoverLine, noteLine, renderHandover, renderNote, renderReview } from "./render.js";
 import { fileURLToPath } from "node:url";
 import { gitToplevel } from "./git.js";
-import { openStore, Store } from "./store.js";
+import { normalizeAutoHandover, openStore, Store } from "./store.js";
 import { statusText } from "./summary.js";
 import type { HandoverStatus, Lock } from "./types.js";
 import { renderChecks, runChecks, verdictsFrom } from "./verify.js";
@@ -486,6 +486,28 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
     g(({ paths }) => {
       const c = store.conflicts(agent(), paths);
       return c.length ? `Locked by others:\n${c.map((l) => lockLine(l, agent())).join("\n")}` : "Free.";
+    }),
+  );
+
+  server.registerTool(
+    "shift_auto_handover",
+    {
+      description:
+        "Get or set automatic handover mode at turn/session end. Omit parameters to inspect; pass mode ('ask', 'draft', 'off', 'auto', 'manual') or enabled (true/false) to update .shift/config.yml.",
+      inputSchema: {
+        mode: z.enum(["ask", "draft", "off", "auto", "manual", "on"]).optional(),
+        enabled: z.boolean().optional(),
+      },
+    },
+    g(({ mode, enabled }) => {
+      const target = mode !== undefined ? mode : enabled !== undefined ? (enabled ? "ask" : "off") : undefined;
+      if (target === undefined) {
+        const current = store.config().auto_handover;
+        const envNote = process.env.SHIFT_AUTO_HANDOVER?.trim() ? ` (env SHIFT_AUTO_HANDOVER=${process.env.SHIFT_AUTO_HANDOVER})` : "";
+        return `auto_handover: ${current} (${current === "off" ? "manual" : "auto"})${envNote}`;
+      }
+      const next = store.setConfig({ auto_handover: normalizeAutoHandover(target) });
+      return `auto_handover updated to ${next.auto_handover} (${next.auto_handover === "off" ? "manual" : "auto"}).`;
     }),
   );
 

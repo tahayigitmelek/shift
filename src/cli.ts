@@ -7,7 +7,7 @@ import { agentStats, renderStats } from "./stats.js";
 import { resolveAgent } from "./identity.js";
 import { runMcp } from "./mcp.js";
 import { appendSnippet, SNIPPET } from "./snippet.js";
-import { openStore } from "./store.js";
+import { normalizeAutoHandover, openStore } from "./store.js";
 import { openDashboardOnce, openFile, writeDashboard } from "./dashboard.js";
 import { renderNote } from "./render.js";
 import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./worktree.js";
@@ -42,14 +42,39 @@ Usage:
   shiftctl hook turn-end --agent NAME      handover check at turn end (asks the agent or drafts one)
   shiftctl hook stop --agent NAME
 
-Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root.`;
+  shiftctl handover [GOAL] [--to AGENT|all] [--done TEXT...] [--not-done TEXT...] [--next TEXT...] [--risk TEXT...] [--tasks ID,...] [--keep-locks] [--agent NAME]
+  shiftctl auto-handover [ask|draft|off|auto|manual]
+
+Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root, SHIFT_AUTO_HANDOVER overrides auto_handover.`;
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-async function main(argv: string[]): Promise<number> {
+function flags(args: string[], name: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === name && args[i + 1] !== undefined) out.push(args[++i]);
+  }
+  return out;
+}
+
+function positionalArgs(args: string[], valueFlags: Set<string>, boolFlags: Set<string>): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (valueFlags.has(a)) {
+      i++;
+      continue;
+    }
+    if (boolFlags.has(a)) continue;
+    out.push(a);
+  }
+  return out;
+}
+
+export async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   switch (cmd) {
     case "mcp":
@@ -171,6 +196,46 @@ async function main(argv: string[]): Promise<number> {
     case "stats":
       console.log(renderStats(agentStats(openStore())));
       return 0;
+    case "auto-handover": {
+      const store = openStore();
+      const rawMode = rest[0];
+      const describe = (m: string) => `${m} (${m === "off" ? "manual" : "auto"})`;
+      if (!rawMode) {
+        const current = store.config().auto_handover;
+        const envNote = process.env.SHIFT_AUTO_HANDOVER?.trim() ? ` [env SHIFT_AUTO_HANDOVER=${process.env.SHIFT_AUTO_HANDOVER}]` : "";
+        console.log(`auto_handover: ${describe(current)}${envNote}`);
+        return 0;
+      }
+      const mode = normalizeAutoHandover(rawMode);
+      const updated = store.setConfig({ auto_handover: mode });
+      console.log(`auto_handover: ${describe(updated.auto_handover)}`);
+      return 0;
+    }
+    case "handover": {
+      const store = openStore();
+      const goalParts = positionalArgs(
+        rest,
+        new Set(["--to", "--done", "--not-done", "--next", "--risk", "--tasks", "--agent"]),
+        new Set(["--keep-locks"]),
+      );
+      const goal = goalParts.join(" ").trim() || "Manual handover";
+      const h = store.createHandover(resolveAgent(flag(rest, "--agent") ?? "human"), {
+        goal,
+        to: flag(rest, "--to"),
+        done: flags(rest, "--done").map((text) => ({ text })),
+        not_done: flags(rest, "--not-done"),
+        next_steps: flags(rest, "--next"),
+        risks: flags(rest, "--risk"),
+        tasks: flag(rest, "--tasks")
+          ?.split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        keep_locks: rest.includes("--keep-locks"),
+        auto: false,
+      });
+      console.log(`Created handover ${h.id} (to: ${h.to}): ${h.goal}`);
+      return 0;
+    }
     case "snippet":
       process.stdout.write(SNIPPET);
       return 0;
@@ -219,12 +284,14 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    if (code >= 0) process.exit(code);
-  },
-  (err) => {
-    console.error(fail(String(err instanceof Error ? err.message : err)));
-    process.exit(1);
-  },
-);
+if (!process.env.VITEST) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      if (code >= 0) process.exit(code);
+    },
+    (err) => {
+      console.error(fail(String(err instanceof Error ? err.message : err)));
+      process.exit(1);
+    },
+  );
+}

@@ -128,3 +128,70 @@ describe("session baselines", () => {
     expect(store.listHandovers()[0]).toMatchObject({ auto: true });
   });
 });
+
+describe("parametric auto_handover & manual handover CLI", () => {
+  it("SHIFT_AUTO_HANDOVER=off disables turnEnd and sessionEnd handovers", () => {
+    fs.writeFileSync(path.join(root, "env-off.txt"), "x");
+    const prev = process.env.SHIFT_AUTO_HANDOVER;
+    process.env.SHIFT_AUTO_HANDOVER = "manual";
+    try {
+      expect(store.config().auto_handover).toBe("off");
+      expect(turnEnd("claude-code", { cwd: root }, "claude")).toBeUndefined();
+      sessionEnd("claude-code", { cwd: root });
+      expect(store.listHandovers()).toEqual([]);
+    } finally {
+      if (prev === undefined) delete process.env.SHIFT_AUTO_HANDOVER;
+      else process.env.SHIFT_AUTO_HANDOVER = prev;
+    }
+  });
+
+  it("store.setConfig and CLI auto-handover / handover create manual handovers when auto is off", async () => {
+    const { main } = await import("../src/cli.js");
+    const prevRoot = process.env.SHIFT_ROOT;
+    const prevEnv = process.env.SHIFT_AUTO_HANDOVER;
+    delete process.env.SHIFT_AUTO_HANDOVER;
+    process.env.SHIFT_ROOT = root;
+    try {
+      expect(await main(["auto-handover", "off"])).toBe(0);
+      expect(store.config().auto_handover).toBe("off");
+
+      fs.writeFileSync(path.join(root, "manual.txt"), "m");
+      expect(turnEnd("codex", { cwd: root }, "codex")).toBeUndefined();
+      expect(store.listHandovers()).toEqual([]);
+
+      expect(
+        await main([
+          "handover",
+          "Shipped parametric handover",
+          "--to",
+          "claude",
+          "--done",
+          "Added CLI toggle",
+          "--next",
+          "Review changes",
+          "--agent",
+          "codex",
+        ]),
+      ).toBe(0);
+
+      const list = store.listHandovers();
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({
+        from: "codex",
+        to: "claude",
+        goal: "Shipped parametric handover",
+      });
+      expect(list[0].auto).toBeUndefined();
+      expect(list[0].done.map((c) => c.text)).toEqual(["Added CLI toggle"]);
+      expect(list[0].next_steps).toEqual(["Review changes"]);
+
+      expect(await main(["auto-handover", "auto"])).toBe(0);
+      expect(store.config().auto_handover).toBe("ask");
+    } finally {
+      if (prevRoot === undefined) delete process.env.SHIFT_ROOT;
+      else process.env.SHIFT_ROOT = prevRoot;
+      if (prevEnv === undefined) delete process.env.SHIFT_AUTO_HANDOVER;
+      else process.env.SHIFT_AUTO_HANDOVER = prevEnv;
+    }
+  });
+});
