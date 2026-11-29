@@ -1,6 +1,6 @@
 import type { GitInfo } from "./git.js";
 
-export type HandoverStatus = "open" | "acked" | "verified" | "partial" | "disputed" | "superseded";
+export type HandoverStatus = "open" | "acked" | "verified" | "partial" | "disputed" | "superseded" | "closed";
 export type AutoHandoverMode = "ask" | "draft" | "off";
 export type Verdict = "confirmed" | "disputed" | "unverified";
 export type NoteKind = "note" | "decision" | "question" | "answer" | "warning";

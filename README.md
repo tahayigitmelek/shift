@@ -887,6 +887,8 @@ superseded handovers are kept on disk so `.shift/handovers/` does not grow unbou
 | `shift_handover_list` | `scope`: `pending` (default) \| `mine` \| `all`; `status[]`; `limit` | One line per handover |
 | `shift_handover_get` | `id` | Full handover with numbered claims, plus its reviews |
 | `shift_handover_ack` | `id` | The handover, now `acked` by you |
+| `shift_handover_close` | `id` | Closes an open or acked handover (`status: closed`) |
+| `shift_handover_delete` | `id`, `superseded` (`true` \| `false`) | Deletes a handover by id, or purges all `superseded` handovers |
 | `shift_review` | `handover_id`, `verdicts[] {claim, verdict, note}`, `summary` | The review and the resulting status |
 | `shift_verify` | `handover_id`, `record` | PASS / FAIL / NOT RUN per claim command; suggested verdicts, or the recorded review |
 | `shift_note` | `text` (required), `kind`, `to`, `files[]`, `ref` | The note id |
@@ -949,8 +951,8 @@ shiftctl mcp                            Start the MCP server on stdio
 shiftctl init [--agents-md FILE]        Create .shift/; optionally append the protocol block to FILE
 shiftctl status [--agent NAME]          Show the overview from NAME's point of view (default: human)
 shiftctl stats                          Per-agent track record
-shiftctl ui [--open] [--watch [S]] [--out FILE]   (or /shift:ui, shift_dashboard)
-                                        HTML dashboard (default .shift/dashboard.html)
+shiftctl ui [--open] [--serve] [--port N] [--watch [S]] [--out FILE]   (or /shift:ui, shift_dashboard)
+                                        Interactive dashboard (edit settings, close/delete handovers, purge superseded)
 shiftctl worktree add NAME [--base REF] New worktree on branch shift/NAME, sharing .shift/
 shiftctl worktree list | remove NAME [--force]
 shiftctl note "TEXT" [--to A] [--kind K] [--ref ID]
@@ -964,6 +966,10 @@ shiftctl verify ID [--yes] [--record] [--agent NAME]
                                         --record saves a review by NAME (default human); exit 2 on failure
 shiftctl handover [GOAL] [--to AGENT|all] [--done TEXT...] [--not-done TEXT...] [--next TEXT...] [--risk TEXT...] [--tasks ID,...] [--keep-locks] [--agent NAME]
                                         Create a manual handover (useful when auto_handover is off)
+shiftctl handover-close ID [--agent NAME]
+                                        Close an open or acked handover
+shiftctl handover-delete ID             Delete a handover by id
+shiftctl handover-purge                 Delete all superseded handovers
 shiftctl auto-handover [ask|draft|off|auto|manual]
                                         Inspect or toggle automatic turn/session-end handovers
 shiftctl hook session-start --agent N [--format claude|gemini|codex]

@@ -9,6 +9,7 @@ import { runMcp } from "./mcp.js";
 import { appendSnippet, SNIPPET } from "./snippet.js";
 import { normalizeAutoHandover, openStore } from "./store.js";
 import { openDashboardOnce, openFile, writeDashboard } from "./dashboard.js";
+import { ensureUiServerDaemon, startUiServer } from "./ui-server.js";
 import { renderNote } from "./render.js";
 import { addWorktree, listWorktrees, removeWorktree, worktreeBase } from "./worktree.js";
 import { statusText } from "./summary.js";
@@ -24,8 +25,8 @@ Usage:
   shiftctl status [--agent NAME]        show pending handovers, messages, locks
   shiftctl worktree add NAME [--base REF]   new git worktree on branch shift/NAME, sharing .shift/
   shiftctl worktree list | remove NAME [--force]
-  shiftctl ui [--open] [--watch [SECONDS]] [--out FILE]
-                                        HTML dashboard (default .shift/dashboard.html); --watch keeps it fresh
+  shiftctl ui [--open] [--serve] [--port N] [--watch [SECONDS]] [--out FILE]
+                                        Interactive HTML dashboard (or static snapshot with --out)
   shiftctl note "TEXT" [--to AGENT|all] [--kind KIND] [--ref ID]
                                         leave a note or message for the agents (as "human")
   shiftctl inbox                        read messages agents sent to "human"
@@ -43,6 +44,9 @@ Usage:
   shiftctl hook stop --agent NAME
 
   shiftctl handover [GOAL] [--to AGENT|all] [--done TEXT...] [--not-done TEXT...] [--next TEXT...] [--risk TEXT...] [--tasks ID,...] [--keep-locks] [--agent NAME]
+  shiftctl handover-close ID [--agent NAME]
+  shiftctl handover-delete ID
+  shiftctl handover-purge
   shiftctl auto-handover [ask|draft|off|auto|manual]
 
 Env: SHIFT_AGENT overrides the agent name, SHIFT_ROOT overrides the project root, SHIFT_AUTO_HANDOVER overrides auto_handover.`;
@@ -148,15 +152,30 @@ export async function main(argv: string[]): Promise<number> {
     case "ui": {
       const store = openStore();
       if (!store.initialized) throw new Error(`shift: no .shift/ in ${store.root}; run shiftctl init`);
+      const outFlag = flag(rest, "--out");
+      if (rest.includes("--serve")) {
+        const port = Number(flag(rest, "--port")) || 0;
+        const srv = await startUiServer(store, { port });
+        console.log(`${ok(`interactive ui ${c.bold(srv.url)}`)} ${c.dim("· Ctrl+C to stop")}`);
+        if (rest.includes("--open")) openDashboardOnce(store, srv.url, rest.includes("--force"));
+        return -1;
+      }
       const wi = rest.indexOf("--watch");
       const watch = wi >= 0 ? Number(rest[wi + 1]) || 5 : 0;
-      const render = () => writeDashboard(store, { out: flag(rest, "--out"), refreshSeconds: watch || undefined });
+      const render = () => writeDashboard(store, { out: outFlag, refreshSeconds: watch || undefined });
       // --watch also re-renders on a timer, so time-based state (presence, lock expiry) stays fresh
       const out = render();
       console.log(ok(`dashboard ${c.bold(out)}`));
       if (rest.includes("--open")) {
-        if (flag(rest, "--out")) openFile(out);
-        else if (!openDashboardOnce(store, out, rest.includes("--force"))) console.log(info("already opened in the last minute; same live page (use --force for a new tab)"));
+        if (outFlag) {
+          openFile(out);
+        } else {
+          const url = await ensureUiServerDaemon(store);
+          const target = url ?? out;
+          if (url) console.log(ok(`interactive ui ${c.bold(url)}`));
+          if (!openDashboardOnce(store, target, rest.includes("--force")))
+            console.log(info("already opened in the last minute; same live page (use --force for a new tab)"));
+        }
       }
       if (!watch) return 0;
       console.log(`${c.lime("■")} ${c.lime(`live · every ${watch}s`)} ${c.dim("· Ctrl+C to stop")}`);
@@ -234,6 +253,25 @@ export async function main(argv: string[]): Promise<number> {
         auto: false,
       });
       console.log(`Created handover ${h.id} (to: ${h.to}): ${h.goal}`);
+      return 0;
+    }
+    case "handover-close": {
+      const id = rest[0];
+      if (!id) throw new Error("usage: shiftctl handover-close ID [--agent NAME]");
+      const h = openStore().closeHandover(resolveAgent(flag(rest, "--agent") ?? "human"), id);
+      console.log(`Closed handover ${h.id} (status: ${h.status})`);
+      return 0;
+    }
+    case "handover-delete": {
+      const id = rest[0];
+      if (!id) throw new Error("usage: shiftctl handover-delete ID");
+      openStore().deleteHandover(id, resolveAgent(flag(rest, "--agent") ?? "human"));
+      console.log(`Deleted handover ${id}`);
+      return 0;
+    }
+    case "handover-purge": {
+      const deleted = openStore().deleteSupersededHandovers(resolveAgent(flag(rest, "--agent") ?? "human"));
+      console.log(deleted.length ? `Deleted ${deleted.length} superseded handover(s): ${deleted.join(", ")}` : "No superseded handovers.");
       return 0;
     }
     case "snippet":

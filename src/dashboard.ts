@@ -35,6 +35,7 @@ const TONE: Record<string, Tone> = {
   disputed: "error",
   blocked: "error",
   superseded: "idle",
+  closed: "done",
   auto: "idle",
   warning: "error",
 };
@@ -51,7 +52,7 @@ function sectionHead(id: string, title: string, ico: IconName, count?: number, e
   }</h2>${extra}</div>`;
 }
 
-function handoverCard(h: Handover, reviews: Map<string, Review>): string {
+function handoverCard(h: Handover, reviews: Map<string, Review>, interactive = false): string {
   const latest = h.reviews.map((id) => reviews.get(id)).filter((r): r is Review => !!r).at(-1);
   const claims = h.done
     .map((c, i) => {
@@ -90,6 +91,15 @@ ${
     ? `<h4>Review</h4><p>${tag(latest.result)} by ${esc(latest.reviewer)} · ${time(latest.created)}</p>${
         latest.summary ? `<p class="dim">${esc(latest.summary)}</p>` : ""
       }`
+    : ""
+}
+${
+  interactive
+    ? `<div class="ho-actions">${
+        h.status === "open" || h.status === "acked"
+          ? `<button type="button" class="btn" data-ho-action="close" data-id="${esc(h.id)}">Close handover</button>`
+          : ""
+      }<button type="button" class="btn danger" data-ho-action="delete" data-id="${esc(h.id)}">Delete</button></div>`
     : ""
 }
 </div>
@@ -273,6 +283,18 @@ th { color: var(--dim); font-weight: 400; font-size: 11px; text-transform: upper
 .scroll::-webkit-scrollbar-thumb:hover { background: var(--dim); }
 .scroll::-webkit-scrollbar-corner { background: transparent; }
 
+.cfg-form { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
+.cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cfg-row label { color: var(--dim); font-size: 12px; }
+.cfg-row select, .cfg-row input[type="number"] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 2px; font: inherit; padding: 3px 6px; min-width: 96px; }
+.cfg-row input[type="checkbox"] { accent-color: var(--lime); width: 15px; height: 15px; }
+.btn { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 2px; font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 4px 10px; }
+.btn:hover { border-color: var(--lime); color: var(--lime); }
+.btn.primary { background: var(--lime); color: var(--bg); border-color: var(--lime); font-weight: 700; }
+.btn.danger:hover, .chip.danger:hover { border-color: var(--err); color: var(--err); }
+.ho-actions { display: flex; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.cfg-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+
 .hbtn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
 .hbtn:hover { color: var(--lime); border-color: var(--lime); }
 .hbtn.busy { color: var(--bg); background: var(--lime); border-color: var(--lime); }
@@ -387,8 +409,9 @@ const SCRIPT = `
   });
   if (every > 0) {
     setInterval(function () {
-      // never yank the page while someone is typing in the filter
-      if (document.activeElement === q || document.hidden) return;
+      // never yank the page while someone is typing or editing settings
+      if (document.hidden) return;
+      if (document.activeElement && document.activeElement.closest("input, select, textarea")) return;
       save();
       location.reload();
     }, every * 1000);
@@ -399,11 +422,82 @@ const SCRIPT = `
       if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
     });
   });
+
+  var cfgForm = document.getElementById("cfg-form");
+  if (cfgForm) {
+    cfgForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var msg = document.getElementById("cfg-msg");
+      var fd = new FormData(cfgForm);
+      var payload = {
+        auto_handover: fd.get("auto_handover"),
+        lock_mode: fd.get("lock_mode"),
+        auto_claim: cfgForm.querySelector('[name="auto_claim"]').checked,
+        notify: cfgForm.querySelector('[name="notify"]').checked,
+        handover_interval_minutes: Number(fd.get("handover_interval_minutes")),
+        compact_threshold: Number(fd.get("compact_threshold")),
+      };
+      if (msg) msg.textContent = "saving...";
+      fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d && res.d.error ? res.d.error : "Save failed");
+          if (msg) msg.textContent = "saved";
+          save();
+          location.reload();
+        })
+        .catch(function (err) {
+          if (msg) msg.textContent = err.message;
+        });
+    });
+  }
+
+  document.querySelectorAll("[data-ho-action]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var action = btn.dataset.hoAction, id = btn.dataset.id;
+      if (!action || !id) return;
+      btn.disabled = true;
+      var url = "/api/handovers/" + encodeURIComponent(id) + (action === "close" ? "/close" : "/delete");
+      fetch(url, { method: "POST" })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d && res.d.error ? res.d.error : "Action failed");
+          save();
+          location.reload();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          alert(err.message);
+        });
+    });
+  });
+
+  var purgeBtn = document.getElementById("purge-superseded");
+  if (purgeBtn) {
+    purgeBtn.addEventListener("click", function () {
+      purgeBtn.disabled = true;
+      fetch("/api/handovers/purge-superseded", { method: "POST" })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d && res.d.error ? res.d.error : "Purge failed");
+          save();
+          location.reload();
+        })
+        .catch(function (err) {
+          purgeBtn.disabled = false;
+          alert(err.message);
+        });
+    });
+  }
 })();
 `;
 
 /** Self-contained HTML snapshot of the project state, in the Shift pixel UI. */
-export function renderDashboard(store: Store, opts: { refreshSeconds?: number } = {}): string {
+export function renderDashboard(store: Store, opts: { refreshSeconds?: number; interactive?: boolean } = {}): string {
   const handovers = store.readAll<Handover>("handovers").reverse();
   const reviews = new Map(store.readAll<Review>("reviews", { archived: true }).map((r) => [r.id, r]));
   const tasks = listTasks(store);
@@ -437,20 +531,33 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
     })
     .join("")}</div>`;
 
-  const settings = (
-    [
-      ["lock_mode", cfg.lock_mode],
-      ["auto_claim", String(cfg.auto_claim)],
-      ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
-      ["notify", String(cfg.notify)],
-      ["auto_handover", cfg.auto_handover],
-      ["worktree_dir", cfg.worktree_dir],
-    ] as const
-  )
-    .map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`)
-    .join("");
+  const interactive = !!opts.interactive;
+  const supersededCount = handovers.filter((h) => h.status === "superseded").length;
+  const opt = (val: string, cur: string) => `<option value="${val}"${val === cur ? " selected" : ""}>${val}</option>`;
+  const settings = interactive
+    ? `<form id="cfg-form" class="cfg-form">
+        <div class="cfg-row"><label for="cfg-auto-ho">auto_handover</label><select id="cfg-auto-ho" name="auto_handover">${["ask", "draft", "off"].map((v) => opt(v, cfg.auto_handover)).join("")}</select></div>
+        <div class="cfg-row"><label for="cfg-lock-mode">lock_mode</label><select id="cfg-lock-mode" name="lock_mode">${["deny", "ask", "off"].map((v) => opt(v, cfg.lock_mode)).join("")}</select></div>
+        <div class="cfg-row"><label for="cfg-auto-claim">auto_claim</label><input id="cfg-auto-claim" type="checkbox" name="auto_claim"${cfg.auto_claim ? " checked" : ""}></div>
+        <div class="cfg-row"><label for="cfg-notify">notify</label><input id="cfg-notify" type="checkbox" name="notify"${cfg.notify ? " checked" : ""}></div>
+        <div class="cfg-row"><label for="cfg-interval">handover_interval_minutes</label><input id="cfg-interval" type="number" min="0" name="handover_interval_minutes" value="${cfg.handover_interval_minutes}"></div>
+        <div class="cfg-row"><label for="cfg-compact">compact_threshold</label><input id="cfg-compact" type="number" min="1" name="compact_threshold" value="${cfg.compact_threshold}"></div>
+        <div class="cfg-foot"><span id="cfg-msg" class="dim"></span><button type="submit" class="btn primary">Save</button></div>
+      </form>`
+    : (
+        [
+          ["lock_mode", cfg.lock_mode],
+          ["auto_claim", String(cfg.auto_claim)],
+          ["verify_allow", cfg.verify_allow.length ? cfg.verify_allow.join(", ") : "none"],
+          ["notify", String(cfg.notify)],
+          ["auto_handover", cfg.auto_handover],
+          ["worktree_dir", cfg.worktree_dir],
+        ] as const
+      )
+        .map(([k, v]) => `<div class="kv"><span class="dim">${k}</span><code>${esc(v)}</code></div>`)
+        .join("") + `<p class="dim">Run <code>shiftctl ui --open</code> for interactive controls, or edit <code>.shift/config.yml</code>.</p>`;
 
-  const filters = ["all", "open", "acked", "disputed", "partial", "verified"]
+  const filters = ["all", "open", "acked", "closed", "disputed", "partial", "verified", "superseded"]
     .map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${f === "all"}">${f}</button>`)
     .join("");
 
@@ -506,7 +613,7 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
   }</span></span>
   <button type="button" class="hbtn" id="reload" title="Reload (r)" aria-label="Reload the dashboard">${icon("reload", 14)}<span>reload</span></button>
   <details class="settings"><summary aria-label="Settings">${icon("gear", 14)}<span>settings</span></summary>
-    <div class="panel">${settings}<p class="dim">Edit <code>.shift/config.yml</code> to change these.</p></div>
+    <div class="panel">${settings}</div>
   </details>
 </div>
 </header>
@@ -529,12 +636,16 @@ ${sectionHead(
   "handover",
   handovers.length,
   handovers.length
-    ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}</div>`
+    ? `<div class="toolbar"><label class="field">${icon("search", 12)}<input id="q" type="search" placeholder="filter  ( / )" aria-label="Filter handovers"></label>${filters}${
+        interactive && supersededCount > 0
+          ? `<button type="button" class="chip danger" id="purge-superseded">purge superseded (${supersededCount})</button>`
+          : ""
+      }</div>`
     : "",
 )}
 ${
   handovers.length
-    ? `<div id="ho-list" class="scroll" data-scroll="handovers">${handovers.map((h) => handoverCard(h, reviews)).join("\n")}</div>${emptyState("No handover matches the filter.", undefined, ' id="nomatch"')}`
+    ? `<div id="ho-list" class="scroll" data-scroll="handovers">${handovers.map((h) => handoverCard(h, reviews, interactive)).join("\n")}</div>${emptyState("No handover matches the filter.", undefined, ' id="nomatch"')}`
     : emptyState("No handovers yet.", "An agent writes one with <code>/shift:handover</code>.")
 }
 </section>

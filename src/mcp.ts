@@ -25,6 +25,7 @@ import {
 import { agentStats, renderStats } from "./stats.js";
 import { appendSnippet, instructionFiles } from "./snippet.js";
 import { openDashboardOnce, writeDashboard } from "./dashboard.js";
+import { ensureUiServerDaemon } from "./ui-server.js";
 
 declare const __SHIFT_VERSION__: string;
 // injected by esbuild from package.json; "dev" when running from source (tests)
@@ -124,14 +125,26 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
         force: z.boolean().optional().describe("Open a tab even if one was opened in the last minute (the user closed it)."),
       },
     },
-    g(({ open, force }) => {
-      if (!store.initialized) throw new Error("shift: not set up in this project yet; run shift_init first");
-      const out = writeDashboard(store);
-      if (open === false) return `Dashboard written: ${out} (it updates itself; not opened).`;
-      return openDashboardOnce(store, out, force)
-        ? `Opened the dashboard: ${out}. It updates itself whenever any agent changes something.`
-        : `The dashboard was opened less than a minute ago, so no second tab was opened: ${out}. It is the same live page for every agent. Pass force=true if the user closed it.`;
-    }),
+    async ({ open, force }: { open?: boolean; force?: boolean }) => {
+      await ready;
+      try {
+        try {
+          store.touch(agent());
+        } catch {}
+        if (!store.initialized) throw new Error("shift: not set up in this project yet; run shift_init first");
+        const out = writeDashboard(store);
+        if (open === false) return text(`Dashboard written: ${out} (it updates itself; not opened).`);
+        const url = await ensureUiServerDaemon(store);
+        const target = url ?? out;
+        return text(
+          openDashboardOnce(store, target, force)
+            ? `Opened the dashboard: ${target}. It updates itself whenever any agent changes something.`
+            : `The dashboard was opened less than a minute ago, so no second tab was opened: ${target}. It is the same live page for every agent. Pass force=true if the user closed it.`,
+        );
+      } catch (err) {
+        return { content: [{ type: "text", text: (err as Error).message }], isError: true };
+      }
+    },
   );
 
   server.registerTool(
@@ -185,7 +198,7 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
       description: "List handovers. By default only those waiting for you.",
       inputSchema: {
         scope: z.enum(["pending", "all", "mine"]).optional().describe("pending (default): waiting for you; mine: ones you wrote; all."),
-        status: z.array(z.enum(["open", "acked", "verified", "partial", "disputed", "superseded"])).optional(),
+        status: z.array(z.enum(["open", "acked", "verified", "partial", "disputed", "superseded", "closed"])).optional(),
         limit: z.number().int().positive().optional(),
       },
     },
@@ -221,6 +234,40 @@ export function createServer(initialStore: Store, agentOverride?: string, opts: 
     g(({ id }) => {
       const h = store.ackHandover(agent(), id);
       return `Acked ${h.id}. Now verify each claim and call shift_review.\n\n${renderHandover(h)}`;
+    }),
+  );
+
+  server.registerTool(
+    "shift_handover_close",
+    {
+      description: "Close an open or acked handover without leaving it pending.",
+      inputSchema: { id: z.string() },
+    },
+    g(({ id }) => {
+      const h = store.closeHandover(agent(), id);
+      return `Closed handover ${h.id} (status: ${h.status}).`;
+    }),
+  );
+
+  server.registerTool(
+    "shift_handover_delete",
+    {
+      description: "Delete a handover by id, or purge all superseded handovers (superseded=true).",
+      inputSchema: {
+        id: z.string().optional().describe("Handover id to delete."),
+        superseded: z.boolean().optional().describe("If true, delete all superseded handovers."),
+      },
+    },
+    g(({ id, superseded }) => {
+      if (superseded) {
+        const deleted = store.deleteSupersededHandovers(agent());
+        return deleted.length
+          ? `Deleted ${deleted.length} superseded handover(s): ${deleted.join(", ")}`
+          : "No superseded handovers to delete.";
+      }
+      if (!id) throw new Error("Provide id or set superseded=true.");
+      store.deleteHandover(id, agent());
+      return `Deleted handover ${id}.`;
     }),
   );
 

@@ -158,7 +158,9 @@ export class Store {
     if (!fs.existsSync(this.p("config.yml"))) writeAtomic(this.p("config.yml"), CONFIG_HEADER + YAML.stringify(DEFAULT_CONFIG));
     // ephemeral state stays out of git; add missing lines so older projects pick up new entries
     const ignore = readIfExists(this.p(".gitignore")) ?? "";
-    const missing = ["locks.json", "presence.json", "dashboard.html", "ui.json", ".mutex/", "*.tmp"].filter((l) => !ignore.split("\n").includes(l));
+    const missing = ["locks.json", "presence.json", "dashboard.html", "ui.json", "ui-server.json", ".mutex/", "*.tmp"].filter(
+      (l) => !ignore.split("\n").includes(l),
+    );
     if (missing.length) writeAtomic(this.p(".gitignore"), ignore + (ignore && !ignore.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
   }
 
@@ -324,6 +326,46 @@ export class Store {
         this.log(agent, "handover.ack", `took over from ${h.from}`, h.id);
       }
       return h;
+    });
+  }
+
+  closeHandover(agent: string, id: string): Handover {
+    return withMutex(this.dir, () => {
+      const h = this.getHandover(id);
+      if (h.status === "closed") return h;
+      if (h.status === "superseded") throw new Error(`shift: handover ${id} is superseded`);
+      h.status = "closed";
+      h.acked_by ??= agentOf(agent);
+      h.acked_at ??= this.now();
+      this.writeHandover(h);
+      this.log(agent, "handover.close", `closed ${h.id}`, h.id);
+      return h;
+    });
+  }
+
+  deleteHandover(id: string, actor = "human"): void {
+    withMutex(this.dir, () => {
+      const candidates = [this.p("handovers", `${id}.md`), this.p("archive", "handovers", `${id}.md`)];
+      const file = candidates.find((p) => fs.existsSync(p));
+      if (!file) throw new Error(`shift: handover ${id} not found`);
+      fs.unlinkSync(file);
+      this.log(actor, "handover.delete", `deleted ${id}`, id);
+    });
+  }
+
+  deleteSupersededHandovers(actor = "human"): string[] {
+    return withMutex(this.dir, () => {
+      const stale = this.listHandovers({ status: ["superseded"] });
+      const deleted: string[] = [];
+      for (const h of stale) {
+        const file = this.p("handovers", `${h.id}.md`);
+        if (fs.existsSync(file)) {
+          fs.unlinkSync(file);
+          deleted.push(h.id);
+        }
+      }
+      if (deleted.length) this.log(actor, "handover.purge", `deleted ${deleted.length} superseded handover(s)`);
+      return deleted;
     });
   }
 
