@@ -17,9 +17,11 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
    with \`shift_task_add\`; keep status current with \`shift_task_update\` (done / blocked + note / todo).
 5. **Decisions and hazards:** \`shift_note\` with kind \`decision\` or \`warning\`. Ask another agent with
    kind \`question\` and \`to\`.
-6. **Before you stop (or hand off to another agent):** \`shift_handover_create\` (one consolidated handover at the end of a session, not after every small step; default \`to: "all"\`; list the task ids in \`tasks\`). One claim per finished item, each with evidence
-   (test command + result, commit, file:line) and, when a plain shell command proves it, a \`cmd\`.
-   Include what is not done, next steps and risks.
+6. **Handovers:** When \`auto_handover\` is \`off\` (manual mode), only call \`shift_handover_create\` when
+   the user explicitly asks or you are handing work off to another agent; use \`shift_release\` to release locks
+   between steps. Otherwise, write one consolidated handover at the end of a session (default \`to: "all"\`;
+   list the task ids in \`tasks\`), one claim per finished item with evidence (test command + result, commit,
+   file:line) and, when a plain shell command proves it, a \`cmd\`. Include what is not done, next steps and risks.
 7. **Housekeeping:** when \`shift_status\` says old items can be folded, run \`shift_compact\`, write the
    updated summary and save it with \`shift_compact_commit\`.
 <!-- shift:end -->

@@ -1,6 +1,6 @@
 {
   "name": "shift",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Handovers, claim verification, notes and path locks between multiple AI agents working in one project",
   "logo": "assets/logo.svg",
   "author": {

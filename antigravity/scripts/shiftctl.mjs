@@ -16509,8 +16509,9 @@ var HOOKED_EDIT_TOOLS = {
   gemini: "write_file and replace",
   codex: "apply_patch"
 };
-function protocolHint(format) {
-  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). Only write shift_handover_create when you finish your session or hand work off to another agent (not after every small step; use shift_release to release locks between steps). Include checkable claims with evidence, and say so if you deleted files. If the project changed and nobody handed over at session end, shift asks you (or records a draft itself). Record decisions with shift_note kind=decision.`;
+function protocolHint(format, autoHandover2 = "ask") {
+  const handoverRule = autoHandover2 === "off" ? "Automatic handovers are OFF (manual mode). Do NOT call shift_handover_create automatically at the end of a turn or session; only create a handover when the user explicitly asks or when handing work off to another agent (use shift_release to release locks between steps)." : "Only write shift_handover_create when you finish your session or hand work off to another agent (not after every small step; use shift_release to release locks between steps). Include checkable claims with evidence, and say so if you deleted files. If the project changed and nobody handed over at session end, shift asks you (or records a draft itself).";
+  return `This project uses shift for multi-agent handovers (MCP tools shift_*). Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). ${handoverRule} Record decisions with shift_note kind=decision.`;
 }
 function sessionStart(agentName, rawInput = readStdin(), format = "claude") {
   const input2 = normalize(rawInput);
@@ -16519,7 +16520,7 @@ function sessionStart(agentName, rawInput = readStdin(), format = "claude") {
   const agent = resolveActor(agentName);
   store.touch(agent, 0);
   recordBaseline(store, agent, !input2.source || input2.source === "startup" || input2.source === "clear");
-  const context = `${protocolHint(format)}
+  const context = `${protocolHint(format, store.config().auto_handover)}
 
 ${statusText(store, agent)}`;
   if (format === "antigravity") return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: context } }] });
@@ -46198,9 +46199,11 @@ Several AI agents work in this project. Coordinate through the \`shift\` MCP too
    with \`shift_task_add\`; keep status current with \`shift_task_update\` (done / blocked + note / todo).
 5. **Decisions and hazards:** \`shift_note\` with kind \`decision\` or \`warning\`. Ask another agent with
    kind \`question\` and \`to\`.
-6. **Before you stop (or hand off to another agent):** \`shift_handover_create\` (one consolidated handover at the end of a session, not after every small step; default \`to: "all"\`; list the task ids in \`tasks\`). One claim per finished item, each with evidence
-   (test command + result, commit, file:line) and, when a plain shell command proves it, a \`cmd\`.
-   Include what is not done, next steps and risks.
+6. **Handovers:** When \`auto_handover\` is \`off\` (manual mode), only call \`shift_handover_create\` when
+   the user explicitly asks or you are handing work off to another agent; use \`shift_release\` to release locks
+   between steps. Otherwise, write one consolidated handover at the end of a session (default \`to: "all"\`;
+   list the task ids in \`tasks\`), one claim per finished item with evidence (test command + result, commit,
+   file:line) and, when a plain shell command proves it, a \`cmd\`. Include what is not done, next steps and risks.
 7. **Housekeeping:** when \`shift_status\` says old items can be folded, run \`shift_compact\`, write the
    updated summary and save it with \`shift_compact_commit\`.
 <!-- shift:end -->
@@ -46406,7 +46409,7 @@ async function ensureUiServerDaemon(store) {
 }
 
 // src/mcp.ts
-var VERSION = true ? "0.4.4" : "dev";
+var VERSION = true ? "0.4.5" : "dev";
 var text = (t) => ({ content: [{ type: "text", text: t }] });
 function guard(fn) {
   return (args) => {
@@ -46513,7 +46516,7 @@ function createServer(initialStore, agentOverride, opts = {}) {
   server.registerTool(
     "shift_handover_create",
     {
-      description: "Hand your work over to another agent (or to 'any'). List what you did as separate, checkable claims with evidence (test command, commit, file:line). Give a claim a `cmd` when a shell command proves it (exit 0 = true), so the receiver can run shift_verify. Git branch, HEAD and changed files are attached automatically, and your locks are released unless keep_locks. Call this before you stop working on a task.",
+      description: "Hand your work over to another agent (or to 'any'). List what you did as separate, checkable claims with evidence (test command, commit, file:line). Give a claim a `cmd` when a shell command proves it (exit 0 = true), so the receiver can run shift_verify. Git branch, HEAD and changed files are attached automatically, and your locks are released unless keep_locks. When auto_handover is 'off' (manual mode), only call this when the user explicitly requests a handover or you are handing work off to another agent.",
       inputSchema: {
         to: external_exports.string().optional().describe("Target agent id (claude, codex, gemini, cursor, ...) or 'all'. Default 'all'."),
         goal: external_exports.string().describe("What the overall task is."),

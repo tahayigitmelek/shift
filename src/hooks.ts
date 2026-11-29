@@ -64,13 +64,16 @@ const HOOKED_EDIT_TOOLS: Record<HookFormat, string> = {
   codex: "apply_patch",
 };
 
-export function protocolHint(format: HookFormat): string {
+export function protocolHint(format: HookFormat, autoHandover: AutoHandoverMode = "ask"): string {
+  const handoverRule =
+    autoHandover === "off"
+      ? "Automatic handovers are OFF (manual mode). Do NOT call shift_handover_create automatically at the end of a turn or session; only create a handover when the user explicitly asks or when handing work off to another agent (use shift_release to release locks between steps)."
+      : "Only write shift_handover_create when you finish your session or hand work off to another agent (not after every small step; use shift_release to release locks between steps). Include checkable claims with evidence, and say so if you deleted files. If the project changed and nobody handed over at session end, shift asks you (or records a draft itself).";
   return (
     "This project uses shift for multi-agent handovers (MCP tools shift_*). " +
     "Before working on a pending handover: shift_handover_ack, then verify its claims and shift_review. " +
     `Files you change with ${HOOKED_EDIT_TOOLS[format]} are locked for you automatically; call shift_claim before changing files any other way (for example through the shell). ` +
-    "Only write shift_handover_create when you finish your session or hand work off to another agent (not after every small step; use shift_release to release locks between steps). Include checkable claims with evidence, and say so if you deleted files. " +
-    "If the project changed and nobody handed over at session end, shift asks you (or records a draft itself). " +
+    `${handoverRule} ` +
     "Record decisions with shift_note kind=decision."
   );
 }
@@ -84,7 +87,7 @@ export function sessionStart(agentName: string | undefined, rawInput: HookInput 
   store.touch(agent, 0);
   // a new session measures its own changes from here; resume / compact / fork keep the old baseline
   recordBaseline(store, agent, !input.source || input.source === "startup" || input.source === "clear");
-  const context = `${protocolHint(format)}\n\n${statusText(store, agent)}`;
+  const context = `${protocolHint(format, store.config().auto_handover)}\n\n${statusText(store, agent)}`;
   // Gemini reads hookSpecificOutput.additionalContext; Claude Code and Codex also want hookEventName;
   // Antigravity injects steps into the conversation
   if (format === "antigravity") return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: context } }] });

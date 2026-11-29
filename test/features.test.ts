@@ -323,6 +323,16 @@ describe("codex fail-closed scope", () => {
     expect(protocolHint("codex")).toContain("apply_patch");
     expect(protocolHint("claude")).not.toContain("apply_patch");
   });
+
+  it("tells agents not to auto-create handovers at session start when auto_handover is off", async () => {
+    const { protocolHint, sessionStart } = await import("../src/hooks.js");
+    expect(protocolHint("antigravity", "off")).toContain("Automatic handovers are OFF (manual mode)");
+    expect(protocolHint("antigravity", "off")).not.toContain("records a draft itself");
+    store.setConfig({ auto_handover: "off" });
+    const out = sessionStart("antigravity", { cwd: root }, "antigravity");
+    expect(out).toContain("Automatic handovers are OFF (manual mode)");
+    expect(out).not.toContain("records a draft itself");
+  });
 });
 
 describe("one shared live dashboard", () => {

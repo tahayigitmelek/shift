@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.4.4" src="https://img.shields.io/badge/version-0.4.4-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.4.5" src="https://img.shields.io/badge/version-0.4.5-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -764,8 +764,9 @@ Limits on noise:
   a new session, kept across resume and compaction).
 
 `auto_handover: draft` records drafts everywhere without asking; `off` (or `manual`) disables
-automatic turn-end and session-end handovers so you only create handovers explicitly via
-`shiftctl handover "..."` or `shift_handover_create`. Toggle anytime with `shiftctl auto-handover off|ask|draft`
+automatic turn-end and session-end handovers and instructs agents at `SessionStart` not to call
+`shift_handover_create` automatically, so you only create handovers explicitly when requested or via
+`shiftctl handover "..."`. Toggle anytime with `shiftctl auto-handover off|ask|draft`
 (or `manual|auto`), the `shift_auto_handover` MCP tool, or `SHIFT_AUTO_HANDOVER=off` in the environment.
 Without git, shift cannot see changes and stays silent. The last prompt (first 300 characters) is kept in
 `presence.json` (git-ignored) and becomes the goal of a draft, so it ends up in `.shift/handovers/`.
