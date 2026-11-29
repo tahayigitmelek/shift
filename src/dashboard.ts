@@ -177,12 +177,14 @@ h2 .px { color: var(--dim); }
 }
 
 .stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
-.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
-.stat .px { color: var(--dim); }
+.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; overflow: hidden; }
+.stat > div { min-width: 0; flex: 1; }
+.stat .px { color: var(--dim); flex: none; }
 .stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat.active { border-color: var(--lime); }
 .stat.active .px, .stat.active .num { color: var(--lime); }
-.who-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text); }
+.who-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text); max-width: 100%; }
+.who-list > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who-list .sq { margin-right: 5px; }
 .stat.error .px, .stat.error .num { color: var(--err); }
 .summary { padding: 12px 14px; white-space: pre-wrap; }
@@ -422,7 +424,7 @@ export function renderDashboard(store: Store, opts: { refreshSeconds?: number } 
 
   const stat = (label: string, value: number, ico: IconName, tone: "active" | "error", detail = "") =>
     `<div class="stat ${value > 0 ? tone : ""}">${icon(ico, 16)}<div><div class="num">${value}</div><div class="dim">${label}</div>${detail}</div></div>`;
-  // presence is per session ("claude#1471"); label sessions "claude #1", "claude #2" when there are several
+  // presence is per session ("claude#1471"); label sessions "claude #1471" when there are several
   const labels = actorLabels([...Object.keys(presence), ...locks.map((l) => l.agent)]);
   const label = (a: string) => labels.get(a) ?? agentOf(a);
   const seenAgents = Object.entries(presence).sort((a, b) => b[1].last_seen.localeCompare(a[1].last_seen));

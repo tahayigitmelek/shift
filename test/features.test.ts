@@ -482,10 +482,15 @@ describe("several sessions of the same AI", () => {
     expect(store.reviewHandover("claude#200", h.id, { verdicts: [{ claim: 0, verdict: "confirmed" }], summary: "" }).reviewer).toBe("claude");
   });
 
-  it("labels sessions only when there are several", async () => {
+  it("labels sessions only when there are several using compact session ids", async () => {
     const { actorLabels } = await import("../src/identity.js");
-    const l = actorLabels(["claude#200", "claude#100", "codex#5"]);
-    expect([l.get("claude#100"), l.get("claude#200"), l.get("codex#5")]).toEqual(["claude #1", "claude #2", "codex"]);
+    const l = actorLabels(["claude#200", "claude#100", "claude#abc12345", "codex#5"]);
+    expect([l.get("claude#100"), l.get("claude#200"), l.get("claude#abc12345"), l.get("codex#5")]).toEqual([
+      "claude #100",
+      "claude #200",
+      "claude #12345",
+      "codex",
+    ]);
   });
 
   it("hooks pick up the session from the host process (SHIFT_INSTANCE here) and the dashboard shows both", async () => {
@@ -504,8 +509,8 @@ describe("several sessions of the same AI", () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe("deny");
     expect(out.hookSpecificOutput.permissionDecisionReason).toContain("claude (another session)");
     const html = renderDashboard(store);
-    expect(html).toContain("claude #1");
-    expect(html).toContain("claude #2");
+    expect(html).toContain("claude #100");
+    expect(html).toContain("claude #200");
   });
 });
 
@@ -549,11 +554,11 @@ describe("upgrade from untagged presence", () => {
 });
 
 describe("labels with untagged records", () => {
-  it("an old untagged lock does not turn one session into #1 and #2", async () => {
+  it("an old untagged lock does not turn one session into a tagged label", async () => {
     const { actorLabels } = await import("../src/identity.js");
     const l = actorLabels(["claude", "claude#7821"]);
     expect([l.get("claude"), l.get("claude#7821")]).toEqual(["claude", "claude"]);
-    expect(actorLabels(["claude#1", "claude#2", "claude"]).get("claude#2")).toBe("claude #2");
+    expect(actorLabels(["claude#100", "claude#7821", "claude"]).get("claude#7821")).toBe("claude #7821");
   });
 });
 

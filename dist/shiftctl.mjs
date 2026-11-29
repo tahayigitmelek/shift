@@ -14682,14 +14682,22 @@ function sameActor(agentA, instA, actorB) {
   const instB = instanceOf(actorB);
   return !instA || !instB || instA === instB;
 }
+function shortSession(inst) {
+  const clean = inst.replace(/[^a-zA-Z0-9]/g, "");
+  if (!clean) return inst.slice(0, 5);
+  return clean.length <= 6 ? clean : clean.slice(-5);
+}
 function actorLabels(actors) {
   const byAgent = /* @__PURE__ */ new Map();
   for (const a of new Set(actors)) byAgent.set(agentOf(a), [...byAgent.get(agentOf(a)) ?? [], a]);
   const out = /* @__PURE__ */ new Map();
   for (const [agent, list2] of byAgent) {
-    const tagged = list2.filter((a) => instanceOf(a)).sort((x, y) => Number(instanceOf(x)) - Number(instanceOf(y)));
+    const tagged = list2.filter((a) => instanceOf(a));
     for (const a of list2) if (!instanceOf(a)) out.set(a, agent);
-    tagged.forEach((a, i) => out.set(a, tagged.length > 1 ? `${agent} #${i + 1}` : agent));
+    for (const a of tagged) {
+      const inst = instanceOf(a);
+      out.set(a, tagged.length > 1 ? `${agent} #${shortSession(inst)}` : agent);
+    }
   }
   return out;
 }
@@ -15334,12 +15342,14 @@ h2 .px { color: var(--dim); }
 }
 
 .stat, .card, .col, .tool, .tablebox, .empty, .summary, .feed { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
-.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
-.stat .px { color: var(--dim); }
+.stat { display: flex; gap: 12px; align-items: center; padding: 12px 14px; overflow: hidden; }
+.stat > div { min-width: 0; flex: 1; }
+.stat .px { color: var(--dim); flex: none; }
 .stat .num { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat.active { border-color: var(--lime); }
 .stat.active .px, .stat.active .num { color: var(--lime); }
-.who-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text); }
+.who-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text); max-width: 100%; }
+.who-list > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who-list .sq { margin-right: 5px; }
 .stat.error .px, .stat.error .num { color: var(--err); }
 .summary { padding: 12px 14px; white-space: pre-wrap; }

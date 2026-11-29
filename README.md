@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-D6FF72?style=flat-square&labelColor=20232A">
+  <img alt="version 0.4.3" src="https://img.shields.io/badge/version-0.4.3-D6FF72?style=flat-square&labelColor=20232A">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-F4F4F5?style=flat-square&labelColor=20232A">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9699A3?style=flat-square&labelColor=20232A">
@@ -486,8 +486,8 @@ explicitly:
 Locks expire after `lock_ttl_minutes` (default 120), so a crashed agent cannot block a path forever.
 
 Two sessions of the **same** AI (two Claude Code windows) work the same way: each session is told
-apart automatically, locks between them are enforced, and the dashboard lists them as `claude #1`
-and `claude #2`. See [Agent identity](#agent-identity).
+apart automatically, locks between them are enforced, and the dashboard lists them with a short
+session id suffix such as `claude #1471` and `claude #2804`. See [Agent identity](#agent-identity).
 
 ### Parallel in separate worktrees
 
@@ -862,11 +862,16 @@ one session sit under the same host process, so both find the same id without an
 | "Your own handover" (cannot ack or review it), unread notes | session: another Claude session *can* take over your handover |
 | Handover addressing (`to`), task owners, notes' `to`, track record | agent name (`claude`) |
 
-The dashboard and `shift_status` label sessions `claude #1`, `claude #2` when there are several, and
+The dashboard and `shift_status` label sessions with a short session id suffix (for example
+`claude #1471`, `claude #2804`) when there are several, and
 a lock held by a sibling reads "claude (another session)". Locks written without a session (older
 versions, Windows, where there is no `ps`) count as belonging to every session of that agent.
 Override the session id with `SHIFT_INSTANCE` (empty disables detection). `SHIFT_AGENT` still works
 for custom names.
+
+When the same session on the same branch writes a newer handover before anyone takes the previous
+open one, the older open handover is automatically marked `superseded` (and at most two older
+superseded handovers are kept on disk so `.shift/handovers/` does not grow unbounded).
 
 ## MCP tool reference
 

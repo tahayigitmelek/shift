@@ -114,9 +114,16 @@ export function sameActor(agentA: string, instA: string | undefined, actorB: str
   return !instA || !instB || instA === instB;
 }
 
+/** Short readable suffix from a session/instance id so labels stay compact. */
+export function shortSession(inst: string): string {
+  const clean = inst.replace(/[^a-zA-Z0-9]/g, "");
+  if (!clean) return inst.slice(0, 5);
+  return clean.length <= 6 ? clean : clean.slice(-5);
+}
+
 /**
- * Display labels for actor ids: "claude" when one session of that agent is known, "claude #1",
- * "claude #2" (in PID order) when there are several.
+ * Display labels for actor ids: "claude" when one session of that agent is known, or
+ * "claude #<short-session-id>" when there are several.
  */
 export function actorLabels(actors: string[]): Map<string, string> {
   const byAgent = new Map<string, string[]>();
@@ -125,9 +132,12 @@ export function actorLabels(actors: string[]): Map<string, string> {
   for (const [agent, list] of byAgent) {
     // untagged records (older versions, no session detection) are not a separate session: they keep
     // the plain name and do not count towards the numbering
-    const tagged = list.filter((a) => instanceOf(a)).sort((x, y) => Number(instanceOf(x)) - Number(instanceOf(y)));
+    const tagged = list.filter((a) => instanceOf(a));
     for (const a of list) if (!instanceOf(a)) out.set(a, agent);
-    tagged.forEach((a, i) => out.set(a, tagged.length > 1 ? `${agent} #${i + 1}` : agent));
+    for (const a of tagged) {
+      const inst = instanceOf(a)!;
+      out.set(a, tagged.length > 1 ? `${agent} #${shortSession(inst)}` : agent);
+    }
   }
   return out;
 }
